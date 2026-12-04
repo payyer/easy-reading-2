@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+.pnpm-store/
+scripts/content-pipeline/cache/
+*.log
+.husky/_/
+*.tsbuildinfo
+task.md

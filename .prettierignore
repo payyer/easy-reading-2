@@ -1,0 +1,8 @@
+node_modules/
+dist/
+coverage/
+.pnpm-store/
+.husky/_/
+scripts/content-pipeline/cache/
+pnpm-lock.yaml
+task.md

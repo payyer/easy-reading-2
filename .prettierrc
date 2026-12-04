@@ -1,0 +1,13 @@
+{
+  "singleQuote": true,
+  "trailingComma": "all",
+  "endOfLine": "lf",
+  "overrides": [
+    {
+      "files": "apps/web/src/index.css",
+      "options": {
+        "singleQuote": false
+      }
+    }
+  ]
+}

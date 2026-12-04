@@ -1,0 +1,31 @@
+@import "tailwindcss";
+
+/* prettier-ignore */
+@theme {
+  --color-ink: #141414;
+  --color-cream: #FFF8EC;
+  --color-cream-dark: #FFF1D6;
+  --color-sun: #FFC93C;
+  --color-orange: #FF9F0A;
+  --color-wood: #5C3A20;
+  --color-wood-dark: #2E1B0E;
+  --color-grass: #3E8A33;
+  --color-grass-light: #7CC243;
+  --color-danger: #D7312B;
+  --font-sans: "Be Vietnam Pro", system-ui, sans-serif;
+  --font-reading: "Source Serif 4", Georgia, serif;
+}
+
+@layer base {
+  body {
+    margin: 0;
+    min-width: 320px;
+    background: var(--color-cream);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+  }
+
+  button {
+    cursor: pointer;
+  }
+}
