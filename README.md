@@ -1,8 +1,9 @@
 # EasyReading
 
-Classic-book summaries for English learners. Phases 1–3 provide the workspace,
-shared contracts, an API health endpoint, a minimal React connection page, and
-a PostgreSQL schema with original sample summaries at three reading levels.
+Classic-book summaries for English learners. Phases 1–5 provide the monorepo,
+public catalogue API, content pipeline, and a responsive React frontend with
+three reading levels and a quiet, customizable chapter reader. Authentication
+and personal reading features remain outside this MVP.
 
 ## Local setup
 
@@ -294,3 +295,54 @@ behind Render/Koyeb only when requests come through the trusted nearest proxy.
 The app trusts one hop when enabled; restrict direct access to that deployment.
 Pino redacts authorization/cookie headers. SIGINT/SIGTERM close the HTTP server
 and disconnect Prisma.
+
+## Frontend MVP (Phase 5)
+
+Routes: `/`, `/books`, `/books/:slug?level=beginner`, `/read/:chapterId`,
+and `/about`, plus a 404 page. Search is debounced by 400ms; search, genre,
+and page live in the URL. Invalid filters are normalized and empty values never
+reach the strict API. Partial or missing levels and empty chapters have explicit
+states. Cover failures use a local typographic fallback.
+
+React Router splits pages into lazy chunks. TanStack Query validates all fetched
+success/error bodies against shared Zod contracts and passes cancellation signals.
+Queries stay fresh for five minutes, do not refetch on window focus, and retry
+server failures once; 429 responses require a manual retry after a short wait.
+Level switching matches chapter order, then the nearest order (earlier on a tie).
+Zustand persists only text size (16–28px, default 20px) and light/dark mode locally.
+
+The Tailwind v4 design uses Be Vietnam Pro and Source Serif 4 with non-blocking
+Google Fonts stylesheets and system fallbacks. Reader text is 65ch wide with 1.7
+line height. Themes use ink on cream and cream on warm dark brown; yellow/orange
+controls always use ink. Reading help uses a native dialog for modal focus
+trapping, Escape dismissal, labeling, and focus restoration.
+
+### Original artwork and licenses
+
+Pip the bookworm (happy, confused, surprised), pixel sprout/tree/forest icons,
+and spark decorations are original SVG drawings created for EasyReading in
+`apps/web/src/components.tsx`. No external mascot or reference-site artwork was
+copied. These original SVG artworks are released under
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+Open Library supplies remote covers; Project Gutenberg supplies source texts.
+See [NGSL attribution](scripts/content-pipeline/wordlists/ATTRIBUTION.md) for exact
+wordlist provenance and license. The About page explains AI-summary limitations.
+
+### Frontend checks and deployment
+
+`pnpm --filter @easyreading/web test` runs Vitest/jsdom tests for the API client,
+URL normalization, chapter mapping, preference persistence, and UI interactions.
+Full checks: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`,
+and `pnpm format:check`.
+
+Production hosting must rewrite frontend routes to `index.html` and route
+`/api` to the backend; Vite's development proxy is absent from built files.
+The catalogue needs a seeded PostgreSQL database and running API.
+Lighthouse targets are Performance ≥85 and Accessibility ≥90. Measure against a
+running production build and representative API; unit tests do not establish
+these scores. Check routes at 375, 768, and 1280px with keyboard navigation,
+failed covers, and both reader themes.
+
+Measure Lighthouse on a production build: run `pnpm --filter @easyreading/web build`
+and `pnpm --filter @easyreading/web exec vite preview`, then audit port 4173.
+Never measure Lighthouse on the development server.
