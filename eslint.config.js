@@ -10,6 +10,7 @@ export default tseslint.config(
     ignores: [
       '**/node_modules/**',
       '**/dist/**',
+      'apps/api/src/generated/**',
       '**/coverage/**',
       '.pnpm-store/**',
       '.husky/_/**',

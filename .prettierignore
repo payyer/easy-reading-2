@@ -6,3 +6,5 @@ coverage/
 scripts/content-pipeline/cache/
 pnpm-lock.yaml
 task.md
+
+apps/api/src/generated/

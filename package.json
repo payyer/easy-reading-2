@@ -14,7 +14,10 @@
     "test": "pnpm -r test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "prepare": "husky"
+    "prepare": "husky",
+    "db:generate": "pnpm --filter @easyreading/api db:generate",
+    "db:migrate": "pnpm --filter @easyreading/api db:migrate",
+    "db:seed": "pnpm --filter @easyreading/api db:seed"
   },
   "lint-staged": {
     "*.{ts,tsx,js,mjs,cjs}": [

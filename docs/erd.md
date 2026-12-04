@@ -1,0 +1,105 @@
+# Database design
+
+PostgreSQL 16, managed by Prisma. `Level` is `BEGINNER | INTERMEDIATE | ADVANCED`
+(the same values as the shared Zod schema); `Role` is `USER | ADMIN`.
+
+```mermaid
+erDiagram
+    Book ||--o{ Summary : has
+    Summary ||--o{ Chapter : contains
+    User ||--o{ ReadingProgress : tracks
+    Chapter ||--o{ ReadingProgress : records
+    User ||--o{ Bookmark : saves
+    Book ||--o{ Bookmark : receives
+    User ||--o{ SavedWord : learns
+    Chapter |o--o{ SavedWord : contextualizes
+
+    Book {
+        string id PK
+        string slug UK
+        string title
+        string author
+        int publishedYear "nullable"
+        string genre "indexed"
+        string description
+        string coverUrl "nullable"
+        int gutenbergId UK
+        datetime createdAt
+        datetime updatedAt
+    }
+    Summary {
+        string id PK
+        string bookId FK "unique with level"
+        Level level
+        string overview
+        datetime createdAt
+        datetime updatedAt
+    }
+    Chapter {
+        string id PK
+        string summaryId FK "unique with order"
+        int order
+        string title
+        string content
+        int wordCount
+        float readabilityScore
+        int estimatedMinutes
+        datetime createdAt
+        datetime updatedAt
+    }
+    User {
+        string id PK
+        string email UK
+        string passwordHash
+        string displayName
+        Role role "default USER"
+        Level preferredLevel "default BEGINNER"
+        datetime createdAt
+        datetime updatedAt
+    }
+    ReadingProgress {
+        string userId PK,FK
+        string chapterId PK,FK "indexed"
+        float progressPercent "0 to 100, default 0"
+        datetime updatedAt
+    }
+    Bookmark {
+        string userId PK,FK
+        string bookId PK,FK "indexed"
+        datetime createdAt
+    }
+    SavedWord {
+        string userId PK,FK
+        string word PK
+        string definition
+        string contextSentence
+        string chapterId FK "nullable, indexed"
+        datetime createdAt
+        datetime updatedAt
+    }
+```
+
+String IDs use Prisma-generated CUIDs. Composite primary keys enforce uniqueness
+for reading progress, bookmarks, and saved words without extra IDs. Composite
+unique indexes on summaries and chapters also index their parent foreign keys;
+each remaining foreign key has an index or leads a composite primary key.
+
+Deleting a book cascades to its summaries, chapters, bookmarks, and chapter
+progress. Deleting a summary cascades to its chapters and their progress.
+Deleting a chapter sets saved words' `chapterId` to null, preserving definitions
+and context sentences. Deleting a user cascades only to that user's records.
+Upserts in the seed preserve existing book, summary, and chapter IDs.
+
+Unknown publication years and unavailable covers are nullable. A Gutenberg ID is
+required because this catalog uses Project Gutenberg books. `progressPercent`
+supports fractional scroll positions; the initial SQL migration adds the database
+CHECK constraint for the inclusive range 0–100. Preserve that custom constraint
+when authoring later migrations. Prisma manages `updatedAt` on client writes;
+direct SQL writers must supply/update it themselves.
+
+The seed provides an original two-chapter condensed retelling of Alice at each
+level, with progressively longer sentences and more complex vocabulary. Word
+counts are computed from content (contractions and hyphenated words count once),
+and reading time is rounded up at 150 words per minute, with a one-minute minimum.
+Readability scores are editorial estimates in the task's Flesch bands, not measured
+scores. Formal Flesch and NGSL vocabulary validation belongs to Phase 3.

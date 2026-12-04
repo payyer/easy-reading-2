@@ -10,3 +10,5 @@ scripts/content-pipeline/cache/
 .husky/_/
 *.tsbuildinfo
 task.md
+
+apps/api/src/generated/
