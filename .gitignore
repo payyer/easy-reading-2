@@ -12,3 +12,5 @@ scripts/content-pipeline/cache/
 task.md
 
 apps/api/src/generated/
+
+scripts/content-pipeline/jobs/

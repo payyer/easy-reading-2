@@ -1,0 +1,114 @@
+[
+  {
+    "slug": "alices-adventures-in-wonderland",
+    "gutenbergId": 11,
+    "title": "Alice's Adventures in Wonderland",
+    "author": "Lewis Carroll",
+    "publishedYear": 1865,
+    "genre": "Fantasy",
+    "description": "An original graded retelling of Alice's Adventures in Wonderland.",
+    "coverUrl": "https://covers.openlibrary.org/b/title/Alice's%20Adventures%20in%20Wonderland-L.jpg",
+    "chapterRegex": "^CHAPTER [IVX]+\\.[^\\n]*$",
+    "expectedChapters": 12,
+    "characters": [
+      "Alice: curious child",
+      "White Rabbit: guide",
+      "Queen of Hearts: ruler"
+    ],
+    "overviews": {
+      "beginner": "Alice follows the White Rabbit into a new world. She meets many people and tries to find her way home.",
+      "intermediate": "When Alice follows the White Rabbit, she enters a strange world where the rules keep changing. Her strange journey helps her question those in power who expect her to follow their rules.",
+      "advanced": "Through encounters with unstable identities, elusive language, and arbitrary authority, Alice gradually discovers the confidence to challenge a bewildering social order whose apparent power dissolves when she finally awakens."
+    }
+  },
+  {
+    "slug": "pride-and-prejudice",
+    "gutenbergId": 1342,
+    "title": "Pride and Prejudice",
+    "author": "Jane Austen",
+    "publishedYear": 1813,
+    "genre": "Romance",
+    "description": "An original graded retelling of Pride and Prejudice.",
+    "coverUrl": "https://covers.openlibrary.org/b/title/Pride%20and%20Prejudice-L.jpg",
+    "chapterRegex": "^[Cc][Hh][Aa][Pp][Tt][Ee][Rr] [IVXLCDM0-9]+\\.?[ \\t]*$",
+    "expectedChapters": 61,
+    "characters": [
+      "Elizabeth Bennet: protagonist",
+      "Fitzwilliam Darcy: landowner",
+      "Jane Bennet: sister"
+    ],
+    "overviews": {
+      "beginner": "Elizabeth meets Darcy. At first, she does not like him. They learn more about each other and fall in love.",
+      "intermediate": "At first, Elizabeth and Darcy judge each other by their pride and social class. As they learn the truth about their friends and families, their feelings gradually change into love.",
+      "advanced": "Elizabeth Bennet and Fitzwilliam Darcy negotiate the intricate relationship between personal judgment and social expectation, gradually overcoming prejudices that obscure genuine affection within a society preoccupied with wealth, marriage, and reputation."
+    }
+  },
+  {
+    "slug": "dracula",
+    "gutenbergId": 345,
+    "title": "Dracula",
+    "author": "Bram Stoker",
+    "publishedYear": 1897,
+    "genre": "Gothic",
+    "description": "An original graded retelling of Dracula.",
+    "coverUrl": "https://covers.openlibrary.org/b/title/Dracula-L.jpg",
+    "chapterRegex": "^CHAPTER [IVX]+[^\\n]*$",
+    "expectedChapters": 27,
+    "characters": [
+      "Count Dracula: vampire",
+      "Jonathan Harker: solicitor",
+      "Mina Harker: wife",
+      "Van Helsing: professor"
+    ],
+    "overviews": {
+      "beginner": "A man visits Dracula. He finds that his host is not a normal man. His friends work together to stop the count and save Mina.",
+      "intermediate": "A young lawyer visits a strange count whose secret plans put his friends in danger. The group compares their stories and works together to protect a friend from his terrible power.",
+      "advanced": "As an ancient predator infiltrates modern society, a group of companions assembles fragmented testimonies into a collective investigation, confronting supernatural violence through scientific inquiry, religious conviction, and persistent mutual loyalty."
+    }
+  },
+  {
+    "slug": "the-picture-of-dorian-gray",
+    "gutenbergId": 174,
+    "title": "The Picture of Dorian Gray",
+    "author": "Oscar Wilde",
+    "publishedYear": 1890,
+    "genre": "Gothic",
+    "description": "An original graded retelling of The Picture of Dorian Gray.",
+    "coverUrl": "https://covers.openlibrary.org/b/title/The%20Picture%20of%20Dorian%20Gray-L.jpg",
+    "chapterRegex": "^CHAPTER [IVX]+\\.[^\\n]*$",
+    "expectedChapters": 20,
+    "characters": [
+      "Dorian Gray: young man",
+      "Basil Hallward: painter",
+      "Lord Henry Wotton: influence"
+    ],
+    "overviews": {
+      "beginner": "Dorian wants to stay young. His picture changes as he does bad things. In the end, he must face what he has done.",
+      "intermediate": "A young man wishes that his painted picture would grow old while he remains young forever. As he makes cruel choices, the picture changes and shows the terrible truth about his life.",
+      "advanced": "Preserving his outward beauty while a concealed portrait registers his moral deterioration, Dorian Gray pursues increasingly destructive experiences that expose the psychological consequences of aesthetic vanity and the impossibility of escaping responsibility."
+    }
+  },
+  {
+    "slug": "a-christmas-carol",
+    "gutenbergId": 46,
+    "title": "A Christmas Carol",
+    "author": "Charles Dickens",
+    "publishedYear": 1843,
+    "genre": "Fantasy",
+    "description": "An original graded retelling of A Christmas Carol.",
+    "coverUrl": "https://covers.openlibrary.org/b/title/A%20Christmas%20Carol-L.jpg",
+    "chapterRegex": "^STAVE [IVX]+:[^\\n]*$",
+    "expectedChapters": 5,
+    "characters": [
+      "Ebenezer Scrooge: miser",
+      "Bob Cratchit: clerk",
+      "Tiny Tim: son",
+      "Jacob Marley: ghost"
+    ],
+    "overviews": {
+      "beginner": "Scrooge cares only about money. One night, he sees his past and his future. He learns to help other people and changes his life.",
+      "intermediate": "A lonely old man discovers how his choices have damaged the people who depend on him. After seeing his past and possible future, he decides to share his wealth with others.",
+      "advanced": "Confronted with supernatural visions of his neglected relationships and prospective isolation, Ebenezer Scrooge undergoes a profound ethical transformation that replaces economic self-interest with generosity, communal responsibility, and renewed affection for ordinary human experience."
+    }
+  }
+]

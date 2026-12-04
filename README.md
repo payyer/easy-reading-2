@@ -1,6 +1,6 @@
 # EasyReading
 
-Classic-book summaries for English learners. Phases 1–2 provide the workspace,
+Classic-book summaries for English learners. Phases 1–3 provide the workspace,
 shared contracts, an API health endpoint, a minimal React connection page, and
 a PostgreSQL schema with original sample summaries at three reading levels.
 
@@ -70,7 +70,7 @@ Wonderland_ (Project Gutenberg #11): three overviews and two original condensed
 chapters per level. It preserves IDs and user data, creates no users, and updates
 the sample content on subsequent runs. Word counts and reading times are computed;
 readability scores are editorial estimates. Formal CEFR vocabulary and readability
-validation is planned for Phase 3. Seed-content tests need no database.
+validation is implemented by the content pipeline. Seed-content tests need no database.
 
 See [the ERD and relation/deletion decisions](docs/erd.md). Repository code can call
 `getPrismaClient()` for a shared lazy client, and `disconnectPrisma()` to release it.
@@ -81,12 +81,173 @@ Importing the module does not connect; the health route does not use the databas
 - `apps/web`: React, Vite, Tailwind v4; a schema-validated API connection check.
 - `apps/api`: Express 5; routes → controllers → services → repositories.
 - `packages/shared`: Zod schemas and inferred TypeScript types, exported as source.
-- `scripts/content-pipeline`: TypeScript placeholder for a later phase.
+- `scripts/content-pipeline`: durable offline batch generation, validation and import.
 
 The API bundle includes the shared workspace source via tsup `noExternal`.
 Vitest covers the shared contracts and Supertest covers the API. Packages without
 tests are skipped by the recursive test command.
 
-Husky's `prepare` normally activates the pre-commit hook, which runs lint-staged.
-If sandbox permissions prevent writing `.git/config`, hook activation remains
-unverified; run `pnpm prepare` later in a checkout with normal Git permissions.
+Husky's `prepare` activates the pre-commit hook, which runs lint-staged.
+
+## Content pipeline (Phase 3)
+
+No LLM is called by the website. Pipeline tests use a fake provider and an
+in-memory database port: no network, database, or paid calls. The initial adapter
+is Claude; providers implement the four-method LLMProvider interface and register
+in providers/factory.ts. Once an adapter is registered, LLM_PROVIDER selects it
+without changing submit, collect, or import. This release ships only the Claude
+adapter; multi-provider comparison is deferred.
+
+Copy scripts/content-pipeline/.env.example to scripts/content-pipeline/.env and
+set ANTHROPIC_API_KEY. The pipeline loads only that optional environment file;
+process environment values take precedence. Set DATABASE_URL for import. Keep
+keys out of shell arguments, logs and Git. Before any paid run, set a spend limit
+in the Anthropic Console workspace billing settings.
+The default model is exactly claude-haiku-5-5. Do not select another model without
+updating the pricing calculation in providers/claude.ts; current cost accounting
+is specific to Haiku 5.5.
+
+```sh
+# Free: verify real chapter headings and expected counts, without an API key
+pnpm --filter @easyreading/content-pipeline verify
+# Paid only when you execute these against a real provider
+pnpm content:submit --book alices-adventures-in-wonderland
+pnpm content:collect --book alices-adventures-in-wonderland
+pnpm content:collect --wait
+# Read every generated chapter and its quiz against the original before import
+pnpm content:import --book alices-adventures-in-wonderland
+# Explicit attestation after manually correcting ALL flagged chapters
+pnpm content:import --book alices-adventures-in-wonderland --hand-fixed
+```
+
+The five configured books have metadata, Open Library cover URLs, expected source
+chapter counts, and individual heading patterns. Character lists are short,
+hand-written editorial lists in books.config.json; no extra LLM call is used.
+Long chapters split at deterministic 4,000-word boundaries, with consecutive
+unique order values and retained sourceChapter/part fields. All expected counts
+must match before submission; the check rejects table-of-contents duplicates.
+Chapter counts are not yet verified. Run the free verify command and adjust
+edition-specific patterns before spending money. The runtime never caches an
+HTTP error or missing markers.
+
+The real NGSL 1.2 frequency CSV (2,809 lemmas) and supplementary CSV are committed
+under wordlists/, with [attribution and license](scripts/content-pipeline/wordlists/ATTRIBUTION.md).
+Beginner uses ranks 1–1000; Intermediate uses the full list plus supplementary
+words; Advanced has no vocabulary cap. Word forms use wink-lemmatizer before
+lookup. Abbreviations, quotes, possessives, contractions and hyphen components
+are handled. Known character names and capitalized non-list words away from
+sentence starts are excluded as proper nouns. This heuristic can misclassify
+capitalized common words: the human review is still necessary. Grammar, fidelity,
+vocabulary definitions and quiz correctness need manual review too. Automated
+thresholds are exactly the starting CEFR table in task.md: Beginner mean <=12,
+Flesch >=80; Intermediate mean 12–18, Flesch 60–80; Advanced mean >=18,
+Flesch <60. Beginner/Intermediate off-list tokens must be <=5%.
+
+Results and per-level metrics go to content/<slug>/chNN.json and report.json.
+Partial files keep passing levels while repairs run. Complete results are cached
+by SHA-256 of source text, prompt version, and provider/model. Failed validation
+repairs include concrete errors and request only the failing level, at most two
+rounds per level. Transport/schema failures have at most two retries; unsuccessful
+repair requests also consume a repair round. Exhausted chapters become needs_review.
+Collection prints pending batch counts and exits, or polls every minute with
+--wait. The report and terminal table include mean sentence length, Flesch,
+off-list ratio, pass/fail, retry counts, all observed input/output/cache usage and
+estimated USD cost, including invalid responses. Haiku 5.5 rates are $0.10/$0.50
+per million input/output tokens up to 100K input, $0.50/$2.50 beyond, halved for
+batch. Cache reads are 0.1x input; cache writes use 1.25x (5m) or 2x (1h).
+Provider failures that expose no usage cannot be independently costed; reconcile
+with Console billing. Structured output is still validated with Zod. Thinking
+blocks are ignored; only end_turn responses are parsed, with 24,000 max_tokens.
+The Claude adapter uses the installed SDK's jsonSchemaOutputFormat helper to
+remove unsupported schema constraints before submission; Zod still enforces all
+lengths, numeric bounds and quiz option counts on the returned JSON.
+
+### Jobs, interruptions and recovery
+
+content/ is intended for Git (only a placeholder is committed until generation).
+cache/ and jobs/ are ignored: jobs contain source text, batch IDs and accounting,
+so back them up privately. Do not delete an active job to start over. Job state
+pins provider/model/prompt version; archive only completed jobs when intentionally
+regenerating with a new version. Cache hits are revalidated before reuse.
+
+All mutations use one exclusive jobs/.lock across processes. JSON writes use a
+same-directory temporary file, fsync and atomic rename. After a killed process,
+first verify no pipeline process is running, then remove only jobs/.lock. Collected
+results and their usage are checkpointed together by request ID, so replaying
+unordered results skips accepted requests without double-counting tokens.
+Unedited artifacts/cache are rebuilt from checkpoints on the next collect.
+
+A submission intent and random safe custom IDs are durably written BEFORE batch
+creation. SDK automatic retries are disabled. The batch ID is saved immediately
+after the create response. Anthropic offers no transaction with our filesystem:
+a crash/lost response between creation and saving the ID is inherently ambiguous.
+The pipeline refuses to resubmit that intent, preventing an automatic double
+charge. Match the persisted custom IDs against the batch in Anthropic Console
+(or its API), then recover with:
+
+```sh
+pnpm content:collect --book <slug> --attach-batch <existing-batch-id>
+```
+
+If the request definitely never reached Anthropic, retain a backup and manually
+remove the final ID-less intent only after verifying that fact in Console. If no
+other batch exists, archive that never-submitted job and rerun submit. Never guess
+or blindly clear an uncertain intent. A retry-batch crash uses the same recovery.
+Definitive API 4xx rejections
+(such as auth, invalid schema or oversized requests) automatically remove the
+unaccepted intent, allowing another submit/collect after correcting the problem.
+Timeouts, conflicts, connection errors and server failures retain the intent.
+The spec's colon IDs are replaced by ch<order>_<random hex>, with chapter/level
+mapping persisted in the intent, because Anthropic requires
+[1–64 alphanumeric, underscore or hyphen characters](https://platform.claude.com/docs/en/api/http/beta/messages/batches/create).
+Retrieve completed batches promptly, within Anthropic's result retention window.
+
+Import requires the report manifest and every sequential chapter with all three
+texts, vocabulary and quiz, even with --hand-fixed. Short per-level overviews
+are hand-written in books.config.json (at most 1,000 characters each), validated
+against the same CEFR/NGSL thresholds before submission and import, and written
+to Summary.overview. Chapter text is never used as an overview.
+Normal imports recompute quality rather than trusting edited scores. One serializable Prisma transaction
+upserts book/summary/chapter by existing unique keys, preserving IDs, progress and
+saved words. Extra old chapters are removed only if they have no user references;
+otherwise the entire import refuses and rolls back so an editor can map them.
+Concurrent DB writes fail transactionally and can be retried. No external DB is
+contacted by tests.
+
+Alice intentionally reuses the sample seed slug. Import updates orders 1 and 2 in
+place and adds the remaining chapters; existing progress/saved words retain their
+IDs, though the old two-part sample's chapter meanings differ from full source
+chapters. Review those old positions editorially. The seed now skips Alice when
+chapters beyond order 2 exist, preventing later seed runs from replacing the first
+two imported chapters. Avoid running seed and import concurrently.
+
+Remaining editorial work: real generation for five books, manual proofreading,
+importing the reviewed corpus, optional provider comparisons, and reporting actual
+paid corpus cost. Test fixtures do not replace that editorial work.
+
+### Hand fixes
+
+Finish collection before editing. Back up the chapter JSON, then correct its text,
+title, vocabulary or quiz in content/<slug>/chNN.json. Keep order, hash and
+generatedDigest unchanged. Generated files carry a digest of their JSON values;
+submit/collect reruns detect edits, preserve the edited file byte-for-byte, and
+protect it from late batch results and further automatic repair calls. Whitespace
+and key ordering alone do not count as content edits.
+
+Run content:collect --book <slug> after editing to refresh report.json and the
+cache. Collection without --book applies the same protection to every job. The
+report recomputes quality from the edited values and marks handEdited; it is the
+authoritative metrics report, since edited chapter files are not rewritten.
+Edits that pass all checks replace cached output; edits that fail checks or omit
+required content remove any older cache entry. Import edited books with
+content:import --book <slug> --hand-fixed to attest manual review. The flag never
+waives required texts, vocabulary, quiz, or configured overview validation.
+
+Malformed JSON or invalid output structure stops reconciliation without replacing
+the file. Correct it and rerun collect. Legacy artifacts without generatedDigest
+are conservatively protected as manual edits. If an old file is only an unedited
+placeholder, back up both the file and job checkpoint. Remove only that confirmed
+unedited placeholder and set its chapter's handEdited flag to false in the job
+checkpoint before collecting again. Earlier job checkpoints gain configured overviews on load while
+retaining their existing batch IDs and usage. Avoid editing while a pipeline
+command is running.

@@ -4,6 +4,17 @@ import { seedBook, seedSummaries } from './seed-data';
 async function seed(): Promise<void> {
   const prisma = getPrismaClient();
   await prisma.$transaction(async (transaction) => {
+    // A full pipeline import shares Alice's slug. Never replace its first two
+    // chapters with the old condensed sample when seeding again.
+    const imported = await transaction.chapter.count({
+      where: { summary: { book: { slug: seedBook.slug } }, order: { gt: 2 } },
+    });
+    if (imported > 0) {
+      console.log(
+        'Alice already has full-length content; sample seed skipped.',
+      );
+      return;
+    }
     const book = await transaction.book.upsert({
       where: { slug: seedBook.slug },
       create: seedBook,
@@ -29,7 +40,7 @@ async function seed(): Promise<void> {
       }
     }
   });
-  console.log('Seeded Alice: 3 levels, 2 chapters per level.');
+  console.log('Alice seed complete (existing full-length content preserved).');
 }
 
 try {
