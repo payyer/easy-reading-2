@@ -32,6 +32,11 @@ Open <http://localhost:5173>. The API runs at <http://localhost:4000/api/health>
 Vite proxies `/api` to `VITE_API_PROXY_TARGET`, defaulting to port 4000.
 The API loads its optional `.env` using Node's `--env-file-if-exists` flag.
 
+Windows troubleshooting: `tsx watch` can hang before listening when stdin is a
+pipe, as with root `pnpm dev` / `pnpm --parallel`. The API dev script uses
+`node --watch --env-file-if-exists=.env --import tsx src/server.ts` to avoid this
+hang while keeping tsx for TypeScript loading.
+
 ## Commands
 
 ```sh
