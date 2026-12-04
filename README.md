@@ -251,3 +251,41 @@ unedited placeholder and set its chapter's handEdited flag to false in the job
 checkpoint before collecting again. Earlier job checkpoints gain configured overviews on load while
 retaining their existing batch IDs and usage. Avoid editing while a pipeline
 command is running.
+
+## Public Backend API (Phase 4)
+
+`GET /api/books` accepts `page` (default 1, maximum 100000), `limit` (default 12,
+maximum 50), `q` (trimmed, 1-200 characters; literal, case-insensitive title or
+author search), and `genre` (trimmed, 1-100 characters; exact case-insensitive
+match). Repeated, array, unknown, and invalid query parameters return 400.
+Empty or out-of-catalog pages return an empty list; `totalPages` is 0 for no matches.
+
+- `GET /api/books/:slug`: book details and available levels in reading order.
+- `GET /api/books/:slug/summaries/:level`: overview and ordered chapter metadata.
+- `GET /api/chapters/:id`: content, book slug/title, level, and previous/next IDs.
+- `GET /api/genres`: sorted `{ name, bookCount }` entries.
+- `GET /api/health`: exactly `{ "status": "ok" }`, without database access or rate limiting.
+
+Levels accept BEGINNER, INTERMEDIATE, and ADVANCED case-insensitively. Slugs use
+lowercase letters/digits separated by hyphens (maximum 200 characters); chapter
+IDs use Prisma's 25-character CUID format.
+Success responses are `{ data }`; book lists also have
+`meta: { page, limit, total, totalPages }`. Errors use
+`{ error: { code, message, details? } }`, including `VALIDATION_ERROR` (400),
+`INVALID_JSON` (400), `PAYLOAD_TOO_LARGE` (413), `NOT_FOUND` (404),
+`RATE_LIMITED` (429), `BAD_REQUEST` (other 4xx), and `INTERNAL_ERROR` (500).
+Validation details contain field paths/messages; internal error details stay private.
+Shared Zod request/response contracts and inferred types live in `packages/shared`.
+
+Swagger UI: <http://localhost:4000/api/docs>; OpenAPI 3 JSON:
+<http://localhost:4000/api/docs.json>. Documentation schemas derive from shared Zod
+schemas. Tests inject repositories and require no database.
+
+API environment settings (see `apps/api/.env.example`): `CORS_ORIGIN` is a
+comma-separated allowlist (default `http://localhost:5173`),
+`RATE_LIMIT_WINDOW_MS` defaults to 60000, `RATE_LIMIT_MAX` to 100, and `LOG_LEVEL`
+to `info` (silent during tests). `TRUST_PROXY` defaults to `false`; set `true`
+behind Render/Koyeb only when requests come through the trusted nearest proxy.
+The app trusts one hop when enabled; restrict direct access to that deployment.
+Pino redacts authorization/cookie headers. SIGINT/SIGTERM close the HTTP server
+and disconnect Prisma.
