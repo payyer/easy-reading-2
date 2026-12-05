@@ -299,6 +299,14 @@ describe('shared middleware and documentation', () => {
     expect(Object.keys(json.body.paths).sort()).toEqual(
       [
         '/api/health',
+        '/api/auth/google',
+        '/api/auth/refresh',
+        '/api/auth/logout',
+        '/api/me',
+        '/api/me/progress/{chapterId}',
+        '/api/me/continue-reading',
+        '/api/me/bookmarks',
+        '/api/me/bookmarks/{slug}',
         '/api/books',
         '/api/books/{slug}',
         '/api/books/{slug}/summaries/{level}',
@@ -306,12 +314,17 @@ describe('shared middleware and documentation', () => {
         '/api/genres',
       ].sort(),
     );
-    for (const route of Object.values(json.body.paths) as {
-      get: { responses: Record<string, unknown> };
-    }[]) {
-      expect(route.get.responses).toHaveProperty('200');
-      expect(route.get.responses).toHaveProperty('400');
-      expect(route.get.responses).toHaveProperty('500');
+    for (const route of Object.values(json.body.paths) as Record<
+      string,
+      { responses: Record<string, unknown> }
+    >[]) {
+      for (const operation of Object.values(route)) {
+        expect(
+          operation.responses['200'] ?? operation.responses['201'],
+        ).toBeDefined();
+        expect(operation.responses).toHaveProperty('400');
+        expect(operation.responses).toHaveProperty('500');
+      }
     }
     expect(JSON.stringify(json.body)).toContain('VALIDATION_ERROR');
     const health = await request(app).get('/api/health');

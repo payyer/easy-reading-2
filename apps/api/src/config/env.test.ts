@@ -31,7 +31,24 @@ describe('API environment', () => {
     { CORS_ORIGIN: '' },
     { CORS_ORIGIN: 'https://one.example/path' },
     { LOG_LEVEL: 'verbose' },
+    { NODE_ENV: 'production' },
+    { NODE_ENV: 'production', JWT_SECRET: 'short' },
+    { NODE_ENV: 'production', JWT_SECRET: 'x'.repeat(32) },
+    { NODE_ENV: 'production', GOOGLE_CLIENT_ID: 'test-client' },
   ])('rejects invalid configuration %j', (value) => {
     expect(envSchema.safeParse(value).success).toBe(false);
+  });
+  it('accepts an external production secret and an empty development placeholder', () => {
+    expect(
+      envSchema.parse({
+        NODE_ENV: 'production',
+        JWT_SECRET: 'x'.repeat(32),
+        GOOGLE_CLIENT_ID: 'test-client',
+      }).JWT_SECRET,
+    ).toBe('x'.repeat(32));
+    expect(envSchema.parse({ JWT_SECRET: '' }).JWT_SECRET).toBeUndefined();
+    expect(
+      envSchema.parse({ GOOGLE_CLIENT_ID: '' }).GOOGLE_CLIENT_ID,
+    ).toBeUndefined();
   });
 });

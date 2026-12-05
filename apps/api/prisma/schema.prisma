@@ -71,7 +71,7 @@ model Chapter {
 model User {
   id              String            @id @default(cuid())
   email           String            @unique
-  passwordHash    String
+  googleSub       String            @unique
   displayName     String
   role            Role              @default(USER)
   preferredLevel  Level             @default(BEGINNER)
@@ -80,6 +80,21 @@ model User {
   readingProgress ReadingProgress[]
   bookmarks       Bookmark[]
   savedWords      SavedWord[]
+  refreshTokens   RefreshToken[]
+}
+
+model RefreshToken {
+  id        String @id @default(cuid())
+  userId    String
+  tokenHash String @unique
+  familyId  String
+  expiresAt DateTime
+  usedAt    DateTime?
+  revokedAt DateTime?
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([familyId])
+  @@index([userId])
 }
 
 model ReadingProgress {

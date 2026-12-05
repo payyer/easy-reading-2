@@ -100,6 +100,11 @@ export const summaryResponseSchema = z.object({ data: summarySchema });
 export const chapterResponseSchema = z.object({ data: chapterSchema });
 export const genresResponseSchema = z.object({ data: z.array(genreSchema) });
 export const errorCodeSchema = z.enum([
+  'UNAUTHORIZED',
+  'FORBIDDEN',
+  'CONFLICT',
+  'REFRESH_CONFLICT',
+  'SERVICE_UNAVAILABLE',
   'VALIDATION_ERROR',
   'INVALID_JSON',
   'PAYLOAD_TOO_LARGE',
@@ -133,3 +138,53 @@ export type ChapterResponse = z.infer<typeof chapterResponseSchema>;
 export type GenresResponse = z.infer<typeof genresResponseSchema>;
 export type ErrorResponse = z.infer<typeof errorResponseSchema>;
 export type ErrorCode = z.infer<typeof errorCodeSchema>;
+
+export const googleSignInSchema = z
+  .object({ credential: z.string().min(1).max(8192) })
+  .strict();
+export const profilePatchSchema = z
+  .object({
+    displayName: textInput(80).optional(),
+    preferredLevel: levelSchema.optional(),
+  })
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, 'Provide a profile field');
+export const userSchema = z.object({
+  id: z.string(),
+  email: z.email(),
+  displayName: z.string(),
+  role: z.enum(['USER', 'ADMIN']),
+  preferredLevel: levelSchema,
+});
+export const userResponseSchema = z.object({ data: userSchema });
+export const sessionResponseSchema = z.object({
+  data: z.object({ user: userSchema, accessToken: z.string() }),
+});
+export const okResponseSchema = z.object({
+  data: z.object({ ok: z.literal(true) }),
+});
+export const progressInputSchema = z
+  .object({ progressPercent: z.number().min(0).max(100) })
+  .strict();
+export const progressSchema = progressInputSchema.extend({
+  chapterId: z.string(),
+  updatedAt: z.string(),
+});
+export const progressResponseSchema = z.object({
+  data: progressSchema.nullable(),
+});
+export const bookmarksResponseSchema = z.object({ data: z.array(bookSchema) });
+export const continueItemSchema = z.object({
+  chapterId: z.string(),
+  title: z.string(),
+  book: z.object({ slug: z.string(), title: z.string() }),
+  level: levelSchema,
+  progressPercent: z.number(),
+});
+export const continueResponseSchema = z.object({
+  data: z.array(continueItemSchema),
+});
+export type User = z.infer<typeof userSchema>;
+export type ProfilePatch = z.infer<typeof profilePatchSchema>;
+export type Progress = z.infer<typeof progressSchema>;
+export type ContinueReadingItem = z.infer<typeof continueItemSchema>;

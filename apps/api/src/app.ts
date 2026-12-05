@@ -13,13 +13,36 @@ import type { CatalogRepository } from './repositories/catalog.repository';
 import { createCatalogRouter } from './routes/catalog.routes';
 import { createHealthRouter } from './routes/health.routes';
 import { openApiDocument } from './openapi';
+import {
+  PrismaUserRepository,
+  type UserRepository,
+} from './repositories/user.repository';
+import { AuthService } from './services/auth.service';
+import { MeService } from './services/me.service';
+import { createUserRouter } from './routes/user.routes';
+import {
+  GoogleIdTokenVerifier,
+  type GoogleVerifier,
+} from './services/google-verifier';
 
 export interface AppDependencies {
   repository?: CatalogRepository;
   config?: Partial<ApiConfig>;
+  userRepository?: UserRepository;
+  googleVerifier?: GoogleVerifier;
+  now?: () => Date;
 }
 export function createApp(dependencies: AppDependencies = {}): express.Express {
   const config = { ...env, ...dependencies.config };
+  if (config.NODE_ENV === 'production' && !config.GOOGLE_CLIENT_ID)
+    throw new Error('GOOGLE_CLIENT_ID is required in production');
+  if (
+    config.NODE_ENV === 'production' &&
+    (!config.JWT_SECRET || config.JWT_SECRET.length < 32)
+  )
+    throw new Error(
+      'JWT_SECRET must contain at least 32 characters in production',
+    );
   const logger = createLogger(config);
   const app = express();
   app.disable('x-powered-by');
@@ -39,6 +62,10 @@ export function createApp(dependencies: AppDependencies = {}): express.Express {
       : apiHelmet)(req, res, next),
   );
   app.use(cors({ origin: config.CORS_ORIGIN, credentials: true }));
+  app.use(['/api/auth', '/api/me'], (_req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+  });
   app.use(
     '/api',
     rateLimit({
@@ -58,17 +85,28 @@ export function createApp(dependencies: AppDependencies = {}): express.Express {
     }),
   );
   app.use(express.json());
+  const catalog = dependencies.repository ?? new PrismaCatalogRepository();
+  const users = dependencies.userRepository ?? new PrismaUserRepository();
+  app.use(
+    '/api',
+    createUserRouter(
+      new AuthService(
+        users,
+        config.JWT_SECRET,
+        dependencies.googleVerifier ??
+          new GoogleIdTokenVerifier(config.GOOGLE_CLIENT_ID),
+        dependencies.now,
+      ),
+      new MeService(users, catalog),
+      config,
+    ),
+  );
   app.use('/api', createHealthRouter());
   app.get('/api/docs.json', (_req, res) => {
     res.json(openApiDocument);
   });
   app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openApiDocument));
-  app.use(
-    '/api',
-    createCatalogRouter(
-      dependencies.repository ?? new PrismaCatalogRepository(),
-    ),
-  );
+  app.use('/api', createCatalogRouter(catalog));
   app.use(() => {
     throw new ApiError(404, 'NOT_FOUND', 'Not found');
   });
