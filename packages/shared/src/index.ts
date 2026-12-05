@@ -74,8 +74,21 @@ export const summarySchema = z.object({
   overview: z.string(),
   chapters: z.array(chapterListItemSchema),
 });
+export const quizQuestionSchema = z
+  .object({
+    question: textInput(1000),
+    options: z.array(textInput(500)).length(4),
+    answer: z.number().int().min(0).max(3),
+  })
+  .strict();
+export const quizSchema = z.array(quizQuestionSchema).min(3).max(5);
+export const storedQuizSchema = z.union([
+  quizSchema,
+  z.array(quizQuestionSchema).length(0),
+]);
 export const chapterSchema = chapterListItemSchema.extend({
   content: z.string(),
+  quiz: storedQuizSchema.default([]),
   book: z.object({ slug: z.string(), title: z.string() }),
   level: levelSchema,
   previousChapterId: z.string().nullable(),
@@ -188,3 +201,30 @@ export type User = z.infer<typeof userSchema>;
 export type ProfilePatch = z.infer<typeof profilePatchSchema>;
 export type Progress = z.infer<typeof progressSchema>;
 export type ContinueReadingItem = z.infer<typeof continueItemSchema>;
+
+export const normalizedWordSchema = textInput(100)
+  .transform((s) => s.toLowerCase().replaceAll('’', "'"))
+  .pipe(z.string().regex(/^[a-z]+(?:['-][a-z]+)*$/));
+export const wordParamsSchema = z
+  .object({ word: normalizedWordSchema })
+  .strict();
+export const saveWordSchema = z
+  .object({
+    word: normalizedWordSchema,
+    definition: textInput(4000),
+    contextSentence: textInput(2000),
+    chapterId: chapterParamsSchema.shape.id.nullable(),
+  })
+  .strict();
+export const masteredInputSchema = z.object({ mastered: z.boolean() }).strict();
+export const savedWordSchema = saveWordSchema.extend({ mastered: z.boolean() });
+export const savedWordResponseSchema = z.object({ data: savedWordSchema });
+export const wordsQuerySchema = z
+  .object({ after: normalizedWordSchema.optional() })
+  .strict();
+export const wordsResponseSchema = z.object({
+  data: z.array(savedWordSchema).max(100),
+  next: z.string().nullable(),
+});
+export type SaveWord = z.infer<typeof saveWordSchema>;
+export type SavedWord = z.infer<typeof savedWordSchema>;

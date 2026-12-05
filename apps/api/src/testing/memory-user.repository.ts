@@ -1,4 +1,6 @@
 import type {
+  SaveWord,
+  SavedWord,
   Book,
   Chapter,
   ContinueReadingItem,
@@ -13,6 +15,35 @@ import type {
 } from '../repositories/user.repository';
 /** Test adapter; production always uses PrismaUserRepository. */
 export class MemoryUserRepository implements UserRepository {
+  vocabulary = new Map<string, SavedWord>();
+  async words(userId: string, after?: string) {
+    return [...this.vocabulary.entries()]
+      .filter(
+        ([key, row]) =>
+          key.startsWith(userId + ':') && (!after || row.word > after),
+      )
+      .map(([, row]) => row)
+      .sort((a, b) => (a.word < b.word ? -1 : 1))
+      .slice(0, 101);
+  }
+  async saveWord(userId: string, input: SaveWord) {
+    const key = userId + ':' + input.word;
+    const row = {
+      ...input,
+      mastered: this.vocabulary.get(key)?.mastered ?? false,
+    };
+    this.vocabulary.set(key, row);
+    return row;
+  }
+  async masterWord(userId: string, word: string, mastered: boolean) {
+    const row = this.vocabulary.get(userId + ':' + word);
+    if (!row) return null;
+    row.mastered = mastered;
+    return row;
+  }
+  async deleteWord(userId: string, word: string) {
+    this.vocabulary.delete(userId + ':' + word);
+  }
   users = new Map<string, StoredUser>();
   tokens = new Map<string, RefreshRecord>();
   progress = new Map<string, Progress>();

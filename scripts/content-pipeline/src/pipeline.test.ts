@@ -26,7 +26,7 @@ import {
   type ImportTransaction,
 } from './import';
 import { atomic, locked, readJob } from './state';
-import { levels, type Book, type Output } from './schemas';
+import { outputSchema, levels, type Book, type Output } from './schemas';
 import type { LLMProvider, LLMRequest, LLMResult } from './providers/types';
 import { ROOT, books, cliError } from './runtime';
 import { artifactPath } from './artifacts';
@@ -39,13 +39,11 @@ const good: Output = {
   advanced:
     'The extraordinary transformation fundamentally undermined established assumptions concerning identity, revealing the psychological instability underlying apparently coherent social relationships and conventional interpretations of personal experience.',
   keyVocabulary: [{ word: 'cat', definition: 'a small animal' }],
-  quiz: [
-    {
-      question: 'Who ran?',
-      options: ['cat', 'bird', 'fish', 'fox'],
-      answer: 0,
-    },
-  ],
+  quiz: Array.from({ length: 3 }, () => ({
+    question: 'Who ran?',
+    options: ['cat', 'bird', 'fish', 'fox'],
+    answer: 0,
+  })),
 };
 const lex: Lexicon = {
   beginner: new Set(
@@ -649,6 +647,8 @@ describe('offline content pipeline', () => {
     expect(db.books.size).toBe(1);
     expect(db.summaries.size).toBe(3);
     expect(db.chapters.size).toBe(6);
+    for (const chapter of db.chapters.values())
+      expect(chapter.quiz).toEqual(good.quiz);
     await collect(root, book.slug, fake, 'model', lex);
     expect((await readJob(root, book.slug)).usage).toHaveLength(2);
     expect(fake.calls).toBe(1);
@@ -716,6 +716,8 @@ describe('offline content pipeline', () => {
     ).rejects.toThrow('needs_review');
     await importBook(root, book.slug, db.database, true, lex);
     expect(db.chapters.size).toBe(6);
+    for (const chapter of db.chapters.values())
+      expect(chapter.quiz).toEqual(good.quiz);
   });
   it.each([
     'errored',
@@ -765,4 +767,16 @@ describe('offline content pipeline', () => {
       { okay: true },
     );
   });
+});
+
+it('requires 3-5 shared quiz questions, four nonempty choices and an answer index', () => {
+  for (const quiz of [
+    [],
+    good.quiz.slice(0, 2),
+    Array(6).fill(good.quiz[0]),
+    [{ ...good.quiz[0], options: ['a', 'b', 'c'] }, ...good.quiz.slice(1)],
+    [{ ...good.quiz[0], answer: 4 }, ...good.quiz.slice(1)],
+  ])
+    expect(outputSchema.safeParse({ ...good, quiz }).success).toBe(false);
+  expect(outputSchema.safeParse(good).success).toBe(true);
 });

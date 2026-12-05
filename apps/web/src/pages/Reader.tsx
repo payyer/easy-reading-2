@@ -10,10 +10,16 @@ import { bookOptions, chapterOptions, summaryOptions } from '../api';
 import { Button, Failure, Modal, Skeleton } from '../components';
 import { mapChapter } from '../reading';
 import { usePreferences } from '../preferences';
+import { DictionaryPopup } from '../dictionary-popup';
+import { normalizeWord } from '../dictionary';
+import { ReadAloud } from '../read-aloud';
+import { ChapterQuiz } from '../chapter-quiz';
 import NotFound from './NotFound';
 import { useReadingProgress } from '../use-reading-progress';
+import { useSession } from '../session';
 function ReaderContent({ chapter }: { chapter: Chapter }) {
   const article = useRef<HTMLElement>(null);
+  const userId = useSession((s) => s.user?.id);
   const progress = useReadingProgress(chapter.id, article);
   const { fontSize, theme, setFontSize, setTheme } = usePreferences();
   const book = useQuery(bookOptions(chapter.book.slug));
@@ -26,6 +32,10 @@ function ReaderContent({ chapter }: { chapter: Chapter }) {
       mounted.current = false;
     };
   }, []);
+  const [lookup, setLookup] = useState<{
+    word: string;
+    context: string;
+  } | null>(null);
   const [help, setHelp] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [switchError, setSwitchError] = useState<Error | null>(null);
@@ -150,6 +160,19 @@ function ReaderContent({ chapter }: { chapter: Chapter }) {
             </div>
           )}
         </div>
+        <div className="reader-toolbar space-y-3">
+          <ReadAloud text={chapter.content} />
+          <p className="text-sm">Nhấp vào từ để tra nghĩa.</p>
+        </div>
+        {lookup && (
+          <DictionaryPopup
+            key={`${lookup.word}:${userId ?? 'guest'}`}
+            word={lookup.word}
+            context={lookup.context}
+            chapterId={chapter.id}
+            close={() => setLookup(null)}
+          />
+        )}
         {progress.error && (
           <div role="alert">
             <p>{progress.error}</p>
@@ -164,8 +187,49 @@ function ReaderContent({ chapter }: { chapter: Chapter }) {
           <h1>{chapter.title}</h1>
           {chapter.content.trim() ? (
             chapter.content.split(/\r?\n\s*\r?\n/).map((paragraph, i) => (
-              <p key={i} className="whitespace-pre-line">
-                {paragraph}
+              <p
+                key={i}
+                className="whitespace-pre-line"
+                onClick={(event) => {
+                  if (window.getSelection()?.toString()) return;
+                  const target = event.target as HTMLElement;
+                  const word = normalizeWord(target.dataset.word ?? '');
+                  if (word) {
+                    const offset = Array.from(event.currentTarget.childNodes)
+                      .slice(
+                        0,
+                        Array.from(event.currentTarget.childNodes).indexOf(
+                          target,
+                        ),
+                      )
+                      .reduce(
+                        (n, node) => n + (node.textContent?.length ?? 0),
+                        0,
+                      );
+                    const sentences = paragraph.match(
+                      /[^.!?]+[.!?]*|[.!?]+/g,
+                    ) ?? [paragraph];
+                    let end = 0;
+                    const context =
+                      sentences.find((sentence) => {
+                        end += sentence.length;
+                        return end > offset;
+                      }) ?? paragraph;
+                    setLookup({ word, context: context.trim() });
+                  }
+                }}
+              >
+                {paragraph
+                  .split(/([a-zA-Z]+(?:['’-][a-zA-Z]+)*)/g)
+                  .map((part, j) =>
+                    j % 2 ? (
+                      <span key={j} data-word={part}>
+                        {part}
+                      </span>
+                    ) : (
+                      part
+                    ),
+                  )}
               </p>
             ))
           ) : (
@@ -175,6 +239,7 @@ function ReaderContent({ chapter }: { chapter: Chapter }) {
             </p>
           )}
         </article>
+        <ChapterQuiz key={chapter.id} quiz={chapter.quiz} />
         <nav aria-label="Chapter navigation" className="chapter-nav">
           {chapter.previousChapterId ? (
             <Link className="button" to={`/read/${chapter.previousChapterId}`}>

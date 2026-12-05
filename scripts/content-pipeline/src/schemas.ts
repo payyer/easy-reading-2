@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { quizSchema } from '../../../packages/shared/src/index';
 export const levels = ['beginner', 'intermediate', 'advanced'] as const;
 export type Level = (typeof levels)[number];
 export const slugSchema = z
@@ -29,15 +30,7 @@ export const extras = {
   keyVocabulary: z
     .array(z.object({ word: z.string(), definition: z.string() }))
     .min(1),
-  quiz: z
-    .array(
-      z.object({
-        question: z.string(),
-        options: z.array(z.string()).length(4),
-        answer: z.number().int().min(0).max(3),
-      }),
-    )
-    .min(1),
+  quiz: quizSchema,
 };
 export const outputSchema = z.object({
   beginner: z.string().min(1),

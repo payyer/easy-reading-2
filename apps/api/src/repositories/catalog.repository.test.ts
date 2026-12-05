@@ -119,6 +119,7 @@ describe('Prisma catalog queries', () => {
       id: 'current',
       order: 7,
       content: 'text',
+      quiz: [],
       level: 'BEGINNER',
       book: { slug: 'alice', title: 'Alice' },
       previousChapterId: 'previous',

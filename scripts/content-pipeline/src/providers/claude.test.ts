@@ -69,16 +69,22 @@ describe('Claude wire schema (mocked HTTP; no paid calls)', () => {
           },
           quiz: {
             type: 'array',
-            minItems: 1,
+            description: '{maxItems: 5, minItems: 3}',
             items: {
               type: 'object',
               additionalProperties: false,
               required: ['question', 'options', 'answer'],
               properties: {
-                question: { type: 'string' },
+                question: {
+                  type: 'string',
+                  description: '{minLength: 1, maxLength: 1000}',
+                },
                 options: {
                   type: 'array',
-                  items: { type: 'string' },
+                  items: {
+                    type: 'string',
+                    description: '{minLength: 1, maxLength: 500}',
+                  },
                   description: '{maxItems: 4, minItems: 4}',
                 },
                 answer: {

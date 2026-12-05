@@ -41,6 +41,7 @@ erDiagram
         string summaryId FK "unique with order"
         int order
         string title
+        json quiz "default [], shared question/options/answer contract"
         string content
         int wordCount
         float readabilityScore
@@ -81,6 +82,7 @@ erDiagram
     SavedWord {
         string userId PK,FK
         string word PK
+        boolean mastered "default false"
         string definition
         string contextSentence
         string chapterId FK "nullable, indexed"
@@ -120,3 +122,15 @@ counts are computed from content (contractions and hyphenated words count once),
 and reading time is rounded up at 150 words per minute, with a one-minute minimum.
 Readability scores are editorial estimates in the task's Flesch bands, not measured
 scores. Formal Flesch and NGSL vocabulary validation belongs to Phase 3.
+
+Phase 7 adds `Chapter.quiz` (JSONB, non-null, default empty array) and
+`SavedWord.mastered` (boolean, default false) through the additive
+`20261205000000_learning` migration. It preserves the custom ReadingProgress
+CHECK constraint and the SavedWord `ON DELETE SET NULL` relation. Quiz JSON is
+validated at the API boundary; invalid legacy values become an empty quiz.
+Each nonempty quiz has 3–5 questions, exactly four nonempty options and a zero-based
+answer index (0–3). Pipeline imports store the same quiz on all three levels;
+questions must be answerable from every level. Seed questions follow the same rule.
+Saved words remain unique by user and normalized lowercase word. Saving again
+updates definition/context/chapter without resetting mastered. List queries use
+an alphabetical word cursor and fetch at most 101 rows (100 returned plus next).

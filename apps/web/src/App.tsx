@@ -14,6 +14,7 @@ import { RequireSession, SessionBootstrap, RegisterRedirect } from './auth-ui';
 import { refreshSession, useSession } from './session';
 const Auth = lazy(() => import('./pages/Auth'));
 const Profile = lazy(() => import('./pages/Profile'));
+const Vocabulary = lazy(() => import('./pages/Vocabulary'));
 const Library = lazy(() => import('./pages/Library'));
 const Home = lazy(() => import('./pages/Home'));
 const Books = lazy(() => import('./pages/Books'));
@@ -53,6 +54,7 @@ function Layout() {
                     '/register': 'Register',
                     '/profile': 'Your profile',
                     '/library': 'My library',
+                    '/vocabulary': 'Từ vựng của tôi',
                   }[location.pathname] ?? 'Page not found');
     document.title = `${title} | EasyReading`;
     // Comparing paths also skips StrictMode's repeated mount effect.
@@ -77,6 +79,7 @@ function Layout() {
             {user ? (
               <>
                 <NavLink to="/library">My library</NavLink>
+                <NavLink to="/vocabulary">Từ vựng</NavLink>
                 <NavLink to="/profile">Profile</NavLink>
               </>
             ) : sessionStatus === 'loading' ? (
@@ -121,6 +124,14 @@ function Layout() {
               element={
                 <RequireSession>
                   <Library />
+                </RequireSession>
+              }
+            />
+            <Route
+              path="/vocabulary"
+              element={
+                <RequireSession>
+                  <Vocabulary />
                 </RequireSession>
               }
             />

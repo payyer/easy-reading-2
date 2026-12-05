@@ -158,7 +158,7 @@ it.each([
       ).toBeTruthy();
       expect(
         screen.getByRole('navigation', { name: 'Main navigation' }).textContent,
-      ).toBe('BooksAboutMy libraryProfile');
+      ).toBe('BooksAboutMy libraryTừ vựngProfile');
     }
   },
 );
@@ -198,4 +198,41 @@ it('wraps book actions, constrains desktop reader controls and keeps the normal 
   )?.[1];
   expect(Number(reservation)).toBeGreaterThan(0);
   expect(Number(reservation)).toBeLessThanOrEqual(4);
+});
+it('keeps inherited quiz text above WCAG AA contrast in both reader themes', () => {
+  const token = (name: string) =>
+    css.match(new RegExp(`--color-${name}: (#[a-f0-9]{6});`))![1]!;
+  const luminance = (hex: string) => {
+    const channels = hex
+      .slice(1)
+      .match(/../g)!
+      .map((channel) => {
+        const value = parseInt(channel, 16) / 255;
+        return value <= 0.04045
+          ? value / 12.92
+          : ((value + 0.055) / 1.055) ** 2.4;
+      });
+    return (
+      channels[0]! * 0.2126 + channels[1]! * 0.7152 + channels[2]! * 0.0722
+    );
+  };
+  for (const [selector, foreground, background] of [
+    ['reader', 'ink', 'cream'],
+    ['reader-dark', 'cream', 'wood-dark'],
+  ]) {
+    const rule = css.match(new RegExp(`\\.${selector} \\{([^}]+)\\}`))![1]!;
+    expect(rule).toContain(`color: var(--color-${foreground})`);
+    expect(rule).toContain(`background: var(--color-${background})`);
+    const values = [
+      luminance(token(foreground!)),
+      luminance(token(background!)),
+    ].sort((a, b) => a - b);
+    expect((values[1]! + 0.05) / (values[0]! + 0.05)).toBeGreaterThanOrEqual(
+      4.5,
+    );
+  }
+});
+it('stores the read-aloud source as UTF-8 without a BOM', () => {
+  const bytes = readFileSync(resolve(process.cwd(), 'src/read-aloud.tsx'));
+  expect([...bytes.subarray(0, 3)]).not.toEqual([0xef, 0xbb, 0xbf]);
 });

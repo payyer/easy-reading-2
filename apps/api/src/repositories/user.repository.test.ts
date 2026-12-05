@@ -220,3 +220,57 @@ describe('Prisma personal library queries', () => {
     );
   });
 });
+it('scopes vocabulary queries, returns only contract fields, and preserves mastery on upsert', async () => {
+  const savedWord = {
+    findMany: vi.fn().mockResolvedValue([]),
+    upsert: vi.fn().mockResolvedValue({ word: 'hello', mastered: true }),
+    updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+    findUnique: vi.fn().mockResolvedValue(null),
+    deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+  };
+  const repository = new PrismaUserRepository(
+    () => ({ savedWord }) as unknown as PrismaClient,
+  );
+  await repository.words('one', 'hello');
+  expect(savedWord.findMany).toHaveBeenCalledWith(
+    expect.objectContaining({
+      where: { userId: 'one', word: { gt: 'hello' } },
+      take: 101,
+      orderBy: { word: 'asc' },
+      select: {
+        word: true,
+        definition: true,
+        contextSentence: true,
+        chapterId: true,
+        mastered: true,
+      },
+    }),
+  );
+  const input = {
+    word: 'hello',
+    definition: 'greeting',
+    contextSentence: 'Hello.',
+    chapterId: null,
+  };
+  await repository.saveWord('one', input);
+  expect(savedWord.upsert).toHaveBeenCalledWith(
+    expect.objectContaining({
+      where: { userId_word: { userId: 'one', word: 'hello' } },
+      create: { userId: 'one', ...input },
+      update: input,
+    }),
+  );
+  await repository.masterWord('one', 'hello', true);
+  expect(savedWord.updateMany).toHaveBeenCalledWith({
+    where: { userId: 'one', word: 'hello' },
+    data: { mastered: true },
+  });
+  await repository.deleteWord('one', 'hello');
+  expect(savedWord.deleteMany).toHaveBeenCalledWith({
+    where: { userId: 'one', word: 'hello' },
+  });
+  savedWord.upsert.mockRejectedValueOnce({ code: 'P2003' });
+  await expect(repository.saveWord('one', input)).rejects.toMatchObject({
+    status: 404,
+  });
+});

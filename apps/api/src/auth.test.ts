@@ -34,6 +34,7 @@ const chapter: Chapter = {
   title: 'Chapter one',
   order: 1,
   content: 'Hello',
+  quiz: [],
   wordCount: 1,
   readabilityScore: 90,
   estimatedMinutes: 1,

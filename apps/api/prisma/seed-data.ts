@@ -7,6 +7,42 @@ export function countWords(content: string): number {
   return content.match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu)?.length ?? 0;
 }
 
+export const seedQuizzes = [
+  [
+    {
+      question: 'Who does Alice follow?',
+      options: ['A rabbit', 'A queen', 'A dog', 'A king'],
+      answer: 0,
+    },
+    {
+      question: 'What does the rabbit carry?',
+      options: ['A book', 'A watch', 'A cake', 'A cup'],
+      answer: 1,
+    },
+    {
+      question: 'What forms a pool?',
+      options: ['Rain', 'Tea', 'Alice’s tears', 'Milk'],
+      answer: 2,
+    },
+  ],
+  [
+    {
+      question: 'Where does Alice meet confusing guests?',
+      options: ['A school', 'A tea party', 'A boat', 'A shop'],
+      answer: 1,
+    },
+    {
+      question: 'Who controls the garden game?',
+      options: ['Her sister', 'The rabbit', 'The queen', 'The cat'],
+      answer: 2,
+    },
+    {
+      question: 'Where is Alice when she wakes?',
+      options: ['Beside her sister', 'At court', 'In a tree', 'In the garden'],
+      answer: 0,
+    },
+  ],
+];
 function chapter(
   order: number,
   title: string,
@@ -18,6 +54,7 @@ function chapter(
     order,
     title,
     content,
+    quiz: seedQuizzes[order - 1]!,
     wordCount,
     readabilityScore,
     estimatedMinutes: Math.max(
@@ -114,7 +151,7 @@ Conversations offer little reassurance: the animals misunderstand her intentions
         'The Fragility of Authority',
         `Although the Cheshire Cat appears more accommodating than many of Wonderland’s inhabitants, its guidance leads Alice toward encounters that further destabilise ordinary expectations of meaning. At the tea party, conversational rituals become mechanisms of exclusion, as interruptions and circular arguments prevent any mutually intelligible exchange from developing.
 
-The royal garden extends this disorder into public life, revealing a political hierarchy sustained less by coherent rules than by habitual submission to intimidation. During the subsequent trial over stolen tarts, procedural absurdity exposes the distance between the court’s theatrical claims to justice and its indifference to evidence.
+In the royal garden, the Queen of Hearts controls a game whose changing rules reveal a political hierarchy sustained less by coherent principles than by habitual submission to intimidation. During the subsequent trial over stolen tarts, procedural absurdity exposes the distance between the court’s theatrical claims to justice and its indifference to evidence.
 
 As her physical stature increases, Alice’s willingness to accept these performances diminishes, allowing her to challenge pronouncements that previously appeared overwhelming or beyond dispute. Her dismissal of the assembled cards dissolves their apparent authority, and the threatening scene gives way to an awakening beside her sister.`,
         44,

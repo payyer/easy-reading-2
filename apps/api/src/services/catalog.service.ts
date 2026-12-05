@@ -1,3 +1,4 @@
+import { storedQuizSchema } from '@easyreading/shared';
 import type { BooksQuery, Level } from '@easyreading/shared';
 import type { CatalogRepository } from '../repositories/catalog.repository';
 import { ApiError } from '../middleware/http';
@@ -30,7 +31,12 @@ export class CatalogService {
   async getChapter(id: string) {
     const chapter = await this.repository.findChapter(id);
     if (!chapter) throw new ApiError(404, 'NOT_FOUND', 'Chapter not found');
-    return { data: chapter };
+    return {
+      data: {
+        ...chapter,
+        quiz: storedQuizSchema.safeParse(chapter.quiz).data ?? [],
+      },
+    };
   }
   async listGenres() {
     return { data: await this.repository.listGenres() };

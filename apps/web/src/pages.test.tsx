@@ -158,8 +158,18 @@ it('preserves paragraphs and switches to the matching order using available leve
     }),
   );
   setup(`/read/${id}`);
-  expect(await screen.findByText('First paragraph.')).toBeTruthy();
-  expect(screen.getByText('Second paragraph.').tagName).toBe('P');
+  expect(
+    await screen.findByText(
+      (_, node) =>
+        node?.tagName === 'P' && node.textContent === 'First paragraph.',
+    ),
+  ).toBeTruthy();
+  expect(
+    screen.getByText(
+      (_, node) =>
+        node?.tagName === 'P' && node.textContent === 'Second paragraph.',
+    ).tagName,
+  ).toBe('P');
   const select = await screen.findByLabelText('Reading level');
   await waitFor(() => expect(select.querySelectorAll('option').length).toBe(2));
   fireEvent.change(select, { target: { value: 'ADVANCED' } });
@@ -285,7 +295,10 @@ it('keeps the reader controls in order through loading, error, retry, dark mode 
     }),
   );
   setup(`/read/${id}`);
-  await screen.findByText('First paragraph.');
+  await screen.findByText(
+    (_, node) =>
+      node?.tagName === 'P' && node.textContent === 'First paragraph.',
+  );
   const size = screen.getByLabelText('Text size'),
     level = screen.getByLabelText('Reading level') as HTMLSelectElement;
   const controls = size.closest('.reader-controls');
@@ -551,4 +564,66 @@ it('keeps the genre status slot in place after a delayed response', async () => 
   await waitFor(() => expect(status.textContent).toBe(''));
   expect(status.isConnected).toBe(true);
   expect(screen.getByRole('option', { name: 'Fantasy (1)' })).toBeTruthy();
+});
+it('keeps selectable text intact, avoids word tab stops, and opens word lookup with Escape focus restore', async () => {
+  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
+    configurable: true,
+    value: function (this: HTMLDialogElement) {
+      this.setAttribute('open', '');
+    },
+  });
+  Object.defineProperty(HTMLDialogElement.prototype, 'close', {
+    configurable: true,
+    value: function (this: HTMLDialogElement) {
+      this.removeAttribute('open');
+    },
+  });
+  const fetcher = vi.fn(async (path: string) =>
+    path.startsWith('https:')
+      ? Response.json([
+          { meanings: [{ definitions: [{ definition: 'an opening' }] }] },
+        ])
+      : Response.json({ data: path.includes('/chapters/') ? chapter : book }),
+  );
+  vi.stubGlobal('fetch', fetcher);
+  setup(`/read/${id}`);
+  const paragraph = await screen.findByText(
+    (_, node) =>
+      node?.tagName === 'P' && node.textContent === 'First paragraph.',
+  );
+  const word = paragraph.querySelector('[data-word]') as HTMLElement;
+  expect(word.hasAttribute('tabindex')).toBe(false);
+  expect(paragraph.textContent).toBe('First paragraph.');
+  expect(screen.queryByRole('textbox', { name: 'Tra từ' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Tra nghĩa' })).toBeNull();
+  expect(screen.queryByPlaceholderText('Nhập từ tiếng Anh')).toBeNull();
+  expect(screen.getByText('Nhấp vào từ để tra nghĩa.')).toBeTruthy();
+  const selection = window.getSelection()!;
+  selection.removeAllRanges();
+  const range = document.createRange();
+  range.selectNodeContents(paragraph);
+  selection.addRange(range);
+  fireEvent.click(word);
+  expect(screen.queryByRole('dialog')).toBeNull();
+  selection.removeAllRanges();
+  fireEvent.click(word);
+  await screen.findByText('an opening');
+  expect(screen.getByRole('dialog').textContent).toContain('First paragraph.');
+  fireEvent(
+    screen.getByRole('dialog'),
+    new Event('cancel', { bubbles: true, cancelable: true }),
+  );
+  expect(screen.queryByRole('dialog')).toBeNull();
+  const help = screen.getByRole('button', { name: 'Reading help' });
+  help.focus();
+  fireEvent.click(word);
+  await screen.findByText('an opening');
+  fireEvent(
+    screen.getByRole('dialog'),
+    new Event('cancel', { bubbles: true, cancelable: true }),
+  );
+  expect(document.activeElement).toBe(help);
+  expect(
+    fetcher.mock.calls.filter((c) => c[0].startsWith('https:')),
+  ).toHaveLength(1);
 });

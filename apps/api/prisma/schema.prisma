@@ -55,6 +55,7 @@ model Chapter {
   summaryId        String
   order            Int
   title            String
+  quiz             Json              @default("[]")
   content          String
   wordCount        Int
   readabilityScore Float
@@ -123,6 +124,7 @@ model Bookmark {
 model SavedWord {
   userId          String
   word            String
+  mastered        Boolean  @default(false)
   definition      String
   contextSentence String
   chapterId       String?

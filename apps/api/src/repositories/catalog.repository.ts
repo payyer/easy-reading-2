@@ -1,3 +1,4 @@
+import { storedQuizSchema } from '@easyreading/shared';
 import type {
   Book,
   BookDetail,
@@ -110,6 +111,7 @@ export class PrismaCatalogRepository implements CatalogRepository {
           select: {
             ...chapterSelect,
             content: true,
+            quiz: true,
             summaryId: true,
             summary: {
               select: {
@@ -142,6 +144,7 @@ export class PrismaCatalogRepository implements CatalogRepository {
         void summaryId;
         return {
           ...details,
+          quiz: storedQuizSchema.safeParse(details.quiz).data ?? [],
           book: summary.book,
           level: summary.level,
           previousChapterId: previous?.id ?? null,

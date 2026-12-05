@@ -1,4 +1,6 @@
 import type {
+  SaveWord,
+  SavedWord,
   Book,
   ContinueReadingItem,
   ProfilePatch,
@@ -6,9 +8,17 @@ import type {
   User,
 } from '@easyreading/shared';
 import type { PrismaClient } from '../generated/prisma/client';
+import { ApiError } from '../middleware/http';
 import { getPrismaClient } from './prisma';
 import { bookSelect } from './catalog.repository';
 
+const wordSelect = {
+  word: true,
+  definition: true,
+  contextSentence: true,
+  chapterId: true,
+  mastered: true,
+} as const;
 export type StoredUser = User & { googleSub: string };
 export type RefreshRecord = {
   tokenHash: string;
@@ -22,6 +32,14 @@ export type Rotation =
   | { status: 'ok'; userId: string }
   | { status: 'invalid' | 'conflict' | 'reuse' };
 export interface UserRepository {
+  words(userId: string, after?: string): Promise<SavedWord[]>;
+  saveWord(userId: string, input: SaveWord): Promise<SavedWord>;
+  masterWord(
+    userId: string,
+    word: string,
+    mastered: boolean,
+  ): Promise<SavedWord | null>;
+  deleteWord(userId: string, word: string): Promise<void>;
   findGoogleUser(googleSub: string): Promise<StoredUser | null>;
   getUser(id: string): Promise<StoredUser | null>;
   createUser(
@@ -48,6 +66,46 @@ export interface UserRepository {
 }
 export class PrismaUserRepository implements UserRepository {
   constructor(private readonly client: () => PrismaClient = getPrismaClient) {}
+  words(userId: string, after?: string) {
+    return this.client().savedWord.findMany({
+      where: { userId, ...(after ? { word: { gt: after } } : {}) },
+      orderBy: { word: 'asc' },
+      take: 101,
+      select: wordSelect,
+    });
+  }
+  async saveWord(userId: string, input: SaveWord) {
+    try {
+      return await this.client().savedWord.upsert({
+        where: { userId_word: { userId, word: input.word } },
+        create: { userId, ...input },
+        update: input,
+        select: wordSelect,
+      });
+    } catch (error) {
+      if (
+        error &&
+        typeof error === 'object' &&
+        'code' in error &&
+        error.code === 'P2003'
+      )
+        throw new ApiError(404, 'NOT_FOUND', 'Chapter not found');
+      throw error;
+    }
+  }
+  async masterWord(userId: string, word: string, mastered: boolean) {
+    await this.client().savedWord.updateMany({
+      where: { userId, word },
+      data: { mastered },
+    });
+    return this.client().savedWord.findUnique({
+      where: { userId_word: { userId, word } },
+      select: wordSelect,
+    });
+  }
+  async deleteWord(userId: string, word: string) {
+    await this.client().savedWord.deleteMany({ where: { userId, word } });
+  }
   findGoogleUser(googleSub: string) {
     return this.client().user.findUnique({ where: { googleSub } });
   }

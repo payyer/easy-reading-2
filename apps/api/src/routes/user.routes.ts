@@ -18,7 +18,11 @@ export function createUserRouter(
     next();
   });
   router.use(['/auth', '/me'], (req, _res, next) => {
-    emptyQuerySchema.parse(req.query);
+    if (
+      !(req.baseUrl === '/api/me' && req.path === '/words') ||
+      req.method !== 'GET'
+    )
+      emptyQuerySchema.parse(req.query);
     next();
   });
   router.use('/auth', (req, _res, next) => {
@@ -46,6 +50,10 @@ export function createUserRouter(
   router.post('/auth/logout', a.logout);
   router.use('/me', requireAuth(auth));
   const m = meController(me);
+  router.get('/me/words', m.words);
+  router.put('/me/words', m.saveWord);
+  router.patch('/me/words/:word', m.masterWord);
+  router.delete('/me/words/:word', m.deleteWord);
   router.get('/me', m.profile);
   router.patch('/me', m.update);
   router.get('/me/progress/:chapterId', m.progress);

@@ -134,8 +134,10 @@ export function Modal({
   title,
   onClose,
   children,
+  closeLabel = 'Got it',
 }: {
   title: string;
+  closeLabel?: string;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -163,7 +165,7 @@ export function Modal({
       <h2 id={titleId}>{title}</h2>
       <div className="my-5">{children}</div>
       <Button autoFocus onClick={onClose}>
-        Got it
+        {closeLabel}
       </Button>
     </dialog>
   );

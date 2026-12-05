@@ -1,4 +1,4 @@
-import type { ProfilePatch } from '@easyreading/shared';
+import type { SaveWord, ProfilePatch } from '@easyreading/shared';
 import type { CatalogRepository } from '../repositories/catalog.repository';
 import type { UserRepository } from '../repositories/user.repository';
 import { ApiError } from '../middleware/http';
@@ -9,6 +9,27 @@ export class MeService {
     private readonly users: UserRepository,
     private readonly catalog: CatalogRepository,
   ) {}
+  async words(id: string, after?: string) {
+    const rows = await this.users.words(id, after);
+    return {
+      data: rows.slice(0, 100),
+      next: rows.length > 100 ? rows[99]!.word : null,
+    };
+  }
+  async saveWord(id: string, input: SaveWord) {
+    if (input.chapterId && !(await this.catalog.findChapter(input.chapterId)))
+      throw missing();
+    return this.users.saveWord(id, input);
+  }
+  async masterWord(id: string, word: string, mastered: boolean) {
+    const row = await this.users.masterWord(id, word, mastered);
+    if (!row) throw missing();
+    return row;
+  }
+  async deleteWord(id: string, word: string) {
+    await this.users.deleteWord(id, word);
+    return { ok: true as const };
+  }
   async profile(id: string) {
     const user = await this.users.getUser(id);
     if (!user) throw unauthorized();

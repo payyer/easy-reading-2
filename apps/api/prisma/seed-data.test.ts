@@ -1,4 +1,4 @@
-import { levelSchema } from '@easyreading/shared';
+import { quizSchema, levelSchema } from '@easyreading/shared';
 import { describe, expect, it } from 'vitest';
 import { Level } from '../src/generated/prisma/enums';
 import {
@@ -33,6 +33,17 @@ describe('seed content (no database)', () => {
       expect(orders).toEqual(orders.map((_, index) => index + 1));
 
       for (const chapter of summary.chapters) {
+        expect(quizSchema.safeParse(chapter.quiz).success).toBe(true);
+        expect(chapter.quiz).toEqual(
+          seedSummaries[0]!.chapters[chapter.order - 1]!.quiz,
+        );
+        // Shared questions must be supported by even the shortest level.
+        if (chapter.order === 1)
+          for (const fact of ['rabbit', 'watch', 'pool'])
+            expect(chapter.content.toLowerCase()).toContain(fact);
+        else
+          for (const fact of ['tea party', 'garden', 'queen', 'game', 'sister'])
+            expect(chapter.content.toLowerCase()).toContain(fact);
         const words = chapter.content.trim().split(/\s+/u).length;
         expect(chapter.wordCount).toBe(words);
         expect(words).toBeGreaterThan(80);

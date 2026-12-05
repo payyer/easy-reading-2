@@ -495,3 +495,81 @@ query construction; actual PostgreSQL concurrency and migration application
 should also be checked on a throwaway database before deployment. Web tests
 cover refresh/retry, single-flight and fallback locks, transient failure, stale
 sessions, guards/cache isolation and progress restore/flush protection.
+
+## Learning features (Phase 7)
+
+The reader supports dictionary lookup, saved vocabulary, speech and a chapter quiz.
+Click an English word without selecting text to look up its meaning.
+Contractions and hyphenated words stay together. A modal opens
+immediately, traps focus through the native dialog, closes with Escape and restores
+focus. Words do not add thousands of tab stops. Inline spans preserve serif text,
+selection and article-based progress; quiz and mascot appear outside the article.
+
+The browser calls the free Dictionary API directly at
+`https://api.dictionaryapi.dev/api/v2/entries/en/<encoded-word>`. Requests time out
+and abort after eight seconds. Zod validates responses. Successful definitions
+persist across reloads in a versioned localStorage cache, validated on read and
+bounded to 100 words. Unavailable, corrupt or full storage does not prevent lookup.
+Inflight requests are deduplicated; 404 misses are cached only for the session.
+A preconnect warms the connection; only words requested by the user are fetched.
+Closing the popup ignores stale results while the shared
+request finishes for the cache. Network, timeout, invalid JSON/schema and server
+errors remain retryable. Pronunciation is available while loading and on misses or
+errors. Only absolute HTTPS audio URLs play. Media errors, rejected playback or
+failure to start within 1.2 seconds fall back to browser speech in en-US; missing
+audio also uses browser speech. After a remote audio failure, subsequent clicks
+use browser speech for the rest of the session. An error appears only if neither
+method works. Pronouncing stops chapter ReadAloud, including paused speech.
+Closing the popup or changing words stops pronunciation and ignores late events.
+No paid API is used by these learning features.
+
+Authenticated readers can save a definition, context sentence and chapter reference.
+Guests see a login link. The protected **Từ vựng** page at `/vocabulary` lists,
+filters, deletes and reviews saved words. Review snapshots all pages in alphabetical
+order; marking a word remembered/unremembered persists mastery and advances only
+after success, regardless of background refetches. List controls are disabled during
+a review. Deleted chapters leave a null chapter reference and preserve the word.
+All personal queries use the existing `['user', id, ...]` keys and session-change
+cache clearing; protected requests use the existing refresh/auth fetch helper.
+
+| Endpoint                         | Contract                                                                               |
+| -------------------------------- | -------------------------------------------------------------------------------------- |
+| `GET /api/me/words?after=<word>` | At most 100 words; follow `next` as `after` until null                                 |
+| `PUT /api/me/words`              | Strict word/definition/contextSentence/chapterId; idempotent upsert, preserves mastery |
+| `PATCH /api/me/words/:word`      | Strict `{ mastered: boolean }`; missing word returns 404                               |
+| `DELETE /api/me/words/:word`     | Idempotent deletion                                                                    |
+
+Every endpoint scopes writes and reads to the bearer subject, uses no-store, and
+rejects unknown fields. Words are lowercase ASCII English tokens (up to 100 chars,
+internal apostrophes/hyphens supported); definition and context limits are 4000 and
+2000 chars. Unknown non-null chapter IDs return 404. OpenAPI includes these contracts.
+
+Read aloud uses the browser Web Speech API with play, pause, resume, stop and speed.
+Long sentences split into chunks of at most 180 characters. Changing speed during
+playback restarts the current chunk at the new rate. While paused, speed changes
+take effect only on resume; an unchanged rate resumes at the paused position.
+Changing chapter/level or leaving cancels speech.
+Generation guards discard stale utterance callbacks. Unsupported browsers display a
+quiet explanation. Available voices and speech quality depend on the browser/device.
+
+Chapter quizzes grade locally, show correct answers and change Pip's mood. Answers
+reset on chapter navigation; empty quizzes render nothing. Additive migration
+`apps/api/prisma/migrations/20261205000000_learning/migration.sql` adds JSONB
+`Chapter.quiz` and boolean `SavedWord.mastered`; no real database migration is
+applied by tests or client generation. Review and apply it separately before using
+this version against an existing database. Initial migrations and the progress CHECK
+are preserved. Rerun seed separately for sample quiz data; this implementation does
+not run the seed against a database.
+
+Pipeline prompt version is now 3.2.0. Import persists quiz for every level; schema
+requires 3–5 questions, four options and an answer index 0–3, including hand-fixed
+artifacts. Older one-question artifacts require manual correction before import;
+hand-fixed waives quality thresholds, never quiz structure. Invalid/legacy stored
+quiz JSON is safely exposed as an empty quiz. Seed questions cover shared facts
+present in every level. Quiz semantic coherence is an editorial review responsibility.
+
+Offline tests mock Dictionary API, Google, speech synthesis and repository/database
+ports. They cover cache/misses/retries/timeouts, save/auth/isolation/pagination,
+mastery/delete, stable flashcards, speech cancellation, quiz grading/reset, import
+persistence/schema and seed quiz facts. Real-browser speech/audio behavior and actual
+PostgreSQL migration application remain deployment checks.

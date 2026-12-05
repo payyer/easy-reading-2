@@ -40,6 +40,7 @@ interface ChapterData {
   order: number;
   title: string;
   content: string;
+  quiz: z.infer<typeof outputSchema>['quiz'];
   wordCount: number;
   readabilityScore: number;
   estimatedMinutes: number;
@@ -187,6 +188,7 @@ export async function importBook(
               order: chapter.order,
               title: chapter.title,
               content,
+              quiz: chapter.quiz,
               wordCount,
               readabilityScore: validate(content, level, lex).flesch,
               estimatedMinutes: Math.max(1, Math.ceil(wordCount / 150)),

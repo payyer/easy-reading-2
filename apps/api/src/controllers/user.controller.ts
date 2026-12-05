@@ -1,5 +1,9 @@
 import type { RequestHandler, CookieOptions } from 'express';
 import {
+  wordsQuerySchema,
+  saveWordSchema,
+  wordParamsSchema,
+  masteredInputSchema,
   googleSignInSchema,
   profilePatchSchema,
   progressInputSchema,
@@ -101,5 +105,50 @@ export function meController(service: MeService) {
       ),
     });
   };
-  return { profile, update, progress, continueReading, bookmarks, bookmark };
+  const words: RequestHandler = async (req, res) => {
+    res.json(
+      await service.words(
+        res.locals.user.id,
+        wordsQuerySchema.parse(req.query).after,
+      ),
+    );
+  };
+  const saveWord: RequestHandler = async (req, res) => {
+    res.json({
+      data: await service.saveWord(
+        res.locals.user.id,
+        saveWordSchema.parse(req.body),
+      ),
+    });
+  };
+  const masterWord: RequestHandler = async (req, res) => {
+    res.json({
+      data: await service.masterWord(
+        res.locals.user.id,
+        wordParamsSchema.parse(req.params).word,
+        masteredInputSchema.parse(req.body).mastered,
+      ),
+    });
+  };
+  const deleteWord: RequestHandler = async (req, res) => {
+    emptyQuerySchema.parse(req.body ?? {});
+    res.json({
+      data: await service.deleteWord(
+        res.locals.user.id,
+        wordParamsSchema.parse(req.params).word,
+      ),
+    });
+  };
+  return {
+    words,
+    saveWord,
+    masterWord,
+    deleteWord,
+    profile,
+    update,
+    progress,
+    continueReading,
+    bookmarks,
+    bookmark,
+  };
 }

@@ -305,6 +305,8 @@ describe('shared middleware and documentation', () => {
         '/api/me',
         '/api/me/progress/{chapterId}',
         '/api/me/continue-reading',
+        '/api/me/words',
+        '/api/me/words/{word}',
         '/api/me/bookmarks',
         '/api/me/bookmarks/{slug}',
         '/api/books',

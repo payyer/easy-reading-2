@@ -1,5 +1,11 @@
 import { z } from 'zod';
 import {
+  wordsQuerySchema,
+  wordsResponseSchema,
+  savedWordResponseSchema,
+  saveWordSchema,
+  masteredInputSchema,
+  wordParamsSchema,
   bookParamsSchema,
   booksQuerySchema,
   bookResponseSchema,
@@ -268,5 +274,40 @@ function userPaths() {
     'Remove bookmark idempotently',
     okResponseSchema,
   );
+  add(
+    '/api/me/words',
+    'get',
+    'My words, alphabetical cursor; at most 100, follow next as after',
+    wordsResponseSchema,
+  );
+  add(
+    '/api/me/words',
+    'put',
+    'Upsert normalized word; preserve mastered status',
+    savedWordResponseSchema,
+    saveWordSchema,
+  );
+  add(
+    '/api/me/words/{word}',
+    'patch',
+    'Set remembered status',
+    savedWordResponseSchema,
+    masteredInputSchema,
+  );
+  add(
+    '/api/me/words/{word}',
+    'delete',
+    'Delete word idempotently',
+    okResponseSchema,
+  );
+  for (const method of ['patch', 'delete'])
+    Object.assign(result['/api/me/words/{word}']![method] as object, {
+      parameters: parameters(wordParamsSchema, 'path'),
+    });
+  Object.assign(result['/api/me/words']!.get as object, {
+    parameters: parameters(wordsQuerySchema, 'query'),
+    description:
+      'Bearer subject scope; no-store. Follow next cursor until null to review all words.',
+  });
   return result;
 }
