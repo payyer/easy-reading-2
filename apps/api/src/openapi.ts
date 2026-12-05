@@ -1,5 +1,22 @@
 import { z } from 'zod';
 import {
+  adminBookInputSchema,
+  adminBookPatchSchema,
+  adminSummaryInputSchema,
+  adminSummaryPatchSchema,
+  adminChapterInputSchema,
+  adminChapterPatchSchema,
+  adminBookSchema,
+  adminChapterSchema,
+  adminSummarySchema,
+  adminIdParamsSchema,
+  adminPageSchema,
+  adminQualityQuerySchema,
+  qualityItemSchema,
+  regenerationSchema,
+  paginationSchema,
+} from '@easyreading/shared';
+import {
   wordsQuerySchema,
   wordsResponseSchema,
   savedWordResponseSchema,
@@ -33,6 +50,11 @@ import {
 const jsonSchema = (schema: z.ZodType, io: 'input' | 'output' = 'output') => {
   const result = z.toJSONSchema(schema, {
     target: 'openapi-3.0',
+    unrepresentable: 'any',
+    override: (ctx) => {
+      if (ctx.zodSchema instanceof z.ZodDate)
+        Object.assign(ctx.jsonSchema, { type: 'string', format: 'date-time' });
+    },
     io,
   });
   delete result.$schema;
@@ -96,6 +118,7 @@ export const openApiDocument = {
   },
   paths: {
     ...userPaths(),
+    ...adminPaths(),
     '/api/health': {
       get: operation(
         'Process health (not rate limited)',
@@ -309,5 +332,182 @@ function userPaths() {
     description:
       'Bearer subject scope; no-store. Follow next cursor until null to review all words.',
   });
+  return result;
+}
+
+function adminPaths() {
+  const result: Record<string, Record<string, unknown>> = {};
+  const paginated = (schema: z.ZodType) =>
+    z.object({ data: z.array(schema), meta: paginationSchema });
+  const summaryRecord = adminSummarySchema.omit({ chapters: true });
+  const add = (
+    path: string,
+    method: string,
+    summary: string,
+    response: z.ZodType,
+    body?: z.ZodType,
+    query?: z.ZodType,
+  ) => {
+    const status =
+      method === 'post' && !path.endsWith('/regenerate') ? 201 : 200;
+    const responses: Record<string, unknown> = {
+      [status]: {
+        description: 'Success',
+        headers: {
+          'Cache-Control': { schema: { type: 'string' }, example: 'no-store' },
+        },
+        content: { 'application/json': { schema: jsonSchema(response) } },
+      },
+    };
+    for (const code of [
+      400,
+      401,
+      403,
+      404,
+      409,
+      413,
+      429,
+      500,
+      ...(path.endsWith('/regenerate') ? [502, 503] : []),
+    ])
+      responses[code] = {
+        description:
+          (
+            {
+              401: 'Authentication required',
+              403: 'ADMIN role required',
+              409: 'Unique slug, Gutenberg ID, book level or chapter order conflict',
+              429: 'AI user quota exceeded (default 20/hour)',
+              502: 'AI upstream failure (sanitized)',
+              503: 'AI_NOT_CONFIGURED',
+            } as Record<number, string>
+          )[code] ?? 'Request failed',
+        content: {
+          'application/json': { schema: jsonSchema(errorResponseSchema) },
+        },
+      };
+    (result[path] ??= {})[method] = {
+      summary,
+      description:
+        'ADMIN only. Cache-Control: no-store.' +
+        (path.endsWith('/regenerate')
+          ? ' Normal provider API; preview only, never persists. Level from stored summary; source is matching ADVANCED chapter or current chapter. Usage cost is an estimate in USD.'
+          : ''),
+      security: [{ bearerAuth: [] }],
+      parameters: [
+        ...(path.includes('{id}')
+          ? parameters(adminIdParamsSchema, 'path')
+          : []),
+        ...(query ? parameters(query, 'query') : []),
+      ],
+      ...(body
+        ? {
+            requestBody: {
+              required: true,
+              content: {
+                'application/json': { schema: jsonSchema(body, 'input') },
+              },
+            },
+          }
+        : {}),
+      responses,
+    };
+  };
+  add(
+    '/api/admin/books',
+    'get',
+    'List all book fields',
+    paginated(adminBookSchema),
+    undefined,
+    adminPageSchema,
+  );
+  add(
+    '/api/admin/books',
+    'post',
+    'Create book',
+    z.object({ data: adminBookSchema }),
+    adminBookInputSchema,
+  );
+  add(
+    '/api/admin/books/{id}',
+    'get',
+    'Get book',
+    z.object({ data: adminBookSchema }),
+  );
+  add(
+    '/api/admin/books/{id}',
+    'patch',
+    'Edit book',
+    z.object({ data: adminBookSchema }),
+    adminBookPatchSchema,
+  );
+  add(
+    '/api/admin/books/{id}',
+    'delete',
+    'Delete book and dependent content',
+    okResponseSchema,
+  );
+  add(
+    '/api/admin/books/{id}/summaries',
+    'get',
+    'List summaries and chapters',
+    z.object({ data: z.array(adminSummarySchema) }),
+  );
+  add(
+    '/api/admin/books/{id}/summaries',
+    'post',
+    'Create unique book level',
+    z.object({ data: summaryRecord }),
+    adminSummaryInputSchema,
+  );
+  add(
+    '/api/admin/summaries/{id}',
+    'patch',
+    'Edit overview',
+    z.object({ data: summaryRecord }),
+    adminSummaryPatchSchema,
+  );
+  add(
+    '/api/admin/summaries/{id}',
+    'delete',
+    'Delete summary and chapters',
+    okResponseSchema,
+  );
+  add(
+    '/api/admin/summaries/{id}/chapters',
+    'post',
+    'Create chapter and compute metrics',
+    z.object({ data: adminChapterSchema }),
+    adminChapterInputSchema,
+  );
+  add(
+    '/api/admin/chapters/{id}',
+    'get',
+    'Get chapter for editing',
+    z.object({ data: adminChapterSchema }),
+  );
+  add(
+    '/api/admin/chapters/{id}',
+    'patch',
+    'Edit chapter; recompute metrics on content save',
+    z.object({ data: adminChapterSchema }),
+    adminChapterPatchSchema,
+  );
+  add('/api/admin/chapters/{id}', 'delete', 'Delete chapter', okResponseSchema);
+  add(
+    '/api/admin/quality',
+    'get',
+    'Paginated current validator report; filter before pagination',
+    paginated(qualityItemSchema),
+    undefined,
+    adminQualityQuerySchema,
+  );
+  add(
+    '/api/admin/chapters/{id}/regenerate',
+    'post',
+    'Generate an unsaved preview',
+    z.object({ data: regenerationSchema }),
+    z.object({}).strict(),
+  );
   return result;
 }

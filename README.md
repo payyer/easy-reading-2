@@ -137,7 +137,7 @@ edition-specific patterns before spending money. The runtime never caches an
 HTTP error or missing markers.
 
 The real NGSL 1.2 frequency CSV (2,809 lemmas) and supplementary CSV are committed
-under wordlists/, with [attribution and license](scripts/content-pipeline/wordlists/ATTRIBUTION.md).
+under wordlists/, with [attribution and license](packages/content-core/wordlists/ATTRIBUTION.md).
 Beginner uses ranks 1–1000; Intermediate uses the full list plus supplementary
 words; Advanced has no vocabulary cap. Word forms use wink-lemmatizer before
 lookup. Abbreviations, quotes, possessives, contractions and hyphen components
@@ -325,7 +325,7 @@ and spark decorations are original SVG drawings created for EasyReading in
 copied. These original SVG artworks are released under
 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 Open Library supplies remote covers; Project Gutenberg supplies source texts.
-See [NGSL attribution](scripts/content-pipeline/wordlists/ATTRIBUTION.md) for exact
+See [NGSL attribution](packages/content-core/wordlists/ATTRIBUTION.md) for exact
 wordlist provenance and license. The About page explains AI-summary limitations.
 
 ### Frontend checks and deployment
@@ -573,3 +573,62 @@ ports. They cover cache/misses/retries/timeouts, save/auth/isolation/pagination,
 mastery/delete, stable flashcards, speech cancellation, quiz grading/reset, import
 persistence/schema and seed quiz facts. Real-browser speech/audio behavior and actual
 PostgreSQL migration application remain deployment checks.
+
+## Admin (Phase 8)
+
+Sign in with Google, then open `/admin`. Only users whose access token has the
+ADMIN role see the Admin navigation or access these pages. Other signed-in users
+see a 403 view; guests return through the existing login flow.
+
+To grant your own account access, run this SQL yourself against the intended
+local/development database, using the email of an account that has already signed in:
+
+```sql
+UPDATE "User" SET "role" = 'ADMIN' WHERE "email" = 'you@example.com';
+```
+
+Sign out and sign in again to obtain a token with the new role. Role changes take
+effect in newly issued tokens; existing access tokens expire within 15 minutes.
+No schema changes or database migrations are needed for Phase 8.
+
+Admin supports book CRUD, one summary per book/level, overview edits, chapter CRUD
+and quiz JSON editing (3–5 questions, four options, answer index 0–3). Deleting a
+book or summary also deletes its dependent content; the UI asks for confirmation.
+Chapter content saves recompute word count, Flesch and reading time at 200 words
+per minute on the backend. Quality reports run the shared validator with the
+current NGSL lexicon and support pagination and a failing-only filter. Because
+pass/fail is derived rather than stored, the report scans bounded batches with
+joined book/level context and filters before pagination; very large catalogs will
+require additional validation caching in a later phase.
+
+Configure `apps/api/.env` using `apps/api/.env.example`:
+
+- `ANTHROPIC_API_KEY`: backend only; leave empty to disable AI (503 AI_NOT_CONFIGURED).
+- `LLM_MODEL`: the existing Claude provider model, default `claude-haiku-5-5`.
+- `AI_RATE_LIMIT_MAX=20`, `AI_RATE_LIMIT_WINDOW_MS=3600000`: per admin user quota.
+
+“Tạo lại bằng AI” calls the provider's normal API, returns an unsaved preview,
+validation scores/reasons and estimated USD cost from token usage. Review facts
+and quiz compatibility, then choose “Lưu” to update content or discard the preview.
+The database does not retain Gutenberg originals: regeneration uses the same-order
+ADVANCED chapter as the richest available source, falling back to current content.
+The prompt treats source text and quizzes as untrusted data. Generation never
+changes the quiz or saves automatically. Provider failures return sanitized 502
+AI_UPSTREAM_ERROR; quota exhaustion returns 429 RATE_LIMITED. The AI quota is
+independent of the generic API limiter. Rate-limit state is process-local; multiple
+API instances need a shared rate-limit store before scaling horizontally.
+
+All admin endpoints live under `/api/admin`, require a bearer ADMIN token and use
+`Cache-Control: no-store`. Swagger at `/api/docs` documents schemas and errors.
+
+Shared providers, prompts, schemas, validator and licensed wordlists now live in
+`@easyreading/content-core`. The pipeline retains thin re-exports. Wordlists resolve
+relative to that package, including in API tsx development and built production.
+The API keeps content-core external; its workspace dependency and wordlists must
+be deployed alongside the API. `pnpm install` prepares its JavaScript output and
+`pnpm build` rebuilds it in workspace dependency order. After editing content-core
+in development, run `pnpm --filter @easyreading/content-core build`.
+
+The optional admin “Thêm sách mới” batch-job workflow is intentionally not implemented.
+All admin API tests use an in-memory repository and fake providers; no real database
+or paid LLM calls are needed.

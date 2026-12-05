@@ -6,6 +6,8 @@ export default defineConfig({
   platform: 'node',
   target: 'es2022',
   noExternal: ['@easyreading/shared'],
+  // Keep import.meta.url anchored in content-core so its licensed wordlists resolve.
+  external: ['@easyreading/content-core'],
   clean: true,
   sourcemap: true,
 });

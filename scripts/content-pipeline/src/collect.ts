@@ -56,7 +56,7 @@ export async function collect(
 ): Promise<boolean> {
   return locked(root, async () => {
     const job = await readJob(root, slug);
-    const lex = lexicon ?? (await loadLexicon(root));
+    const lex = lexicon ?? (await loadLexicon());
     if (
       job.provider !== provider.name ||
       job.model !== model ||

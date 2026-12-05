@@ -270,7 +270,7 @@ describe('offline content pipeline', () => {
     );
   });
   it('validates all five hand-written book overviews against the real NGSL and CEFR thresholds', async () => {
-    const real = await loadLexicon(ROOT);
+    const real = await loadLexicon();
     const results = (await books()).flatMap((configured) =>
       levels.map((level) => ({
         book: configured.slug,
@@ -606,7 +606,7 @@ describe('offline content pipeline', () => {
     expect(validate('', 'advanced', lex).pass).toBe(false);
   });
   it('loads the authentic 2809-word ranked NGSL and its supplementary words', async () => {
-    const real = await loadLexicon(ROOT);
+    const real = await loadLexicon();
     expect(real.beginner.size).toBe(1000);
     expect(real.intermediate.size).toBeGreaterThanOrEqual(2809);
     expect(real.intermediate.has('monday')).toBe(true);

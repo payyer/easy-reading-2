@@ -26,6 +26,13 @@ export const envSchema = z
       ),
     RATE_LIMIT_WINDOW_MS: positiveInteger(60000),
     RATE_LIMIT_MAX: positiveInteger(100),
+    ANTHROPIC_API_KEY: z.preprocess(
+      (v) => (v === '' ? undefined : v),
+      z.string().min(1).optional(),
+    ),
+    LLM_MODEL: z.string().min(1).default('claude-haiku-5-5'),
+    AI_RATE_LIMIT_MAX: positiveInteger(20),
+    AI_RATE_LIMIT_WINDOW_MS: positiveInteger(3600000),
     AUTH_RATE_LIMIT_MAX: positiveInteger(10),
     AUTH_RATE_LIMIT_WINDOW_MS: positiveInteger(60000),
     GOOGLE_CLIENT_ID: z.preprocess(

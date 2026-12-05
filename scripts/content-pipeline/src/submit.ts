@@ -106,7 +106,7 @@ export async function submit(
         throw new Error(
           'Uncertain submission: recover with collect --attach-batch.',
         );
-      const lex = lexicon ?? (await loadLexicon(root));
+      const lex = lexicon ?? (await loadLexicon());
       await materialize(root, existing, lex);
       if (existing.batches.length === 0) {
         const pending = existing.chapters
@@ -117,7 +117,7 @@ export async function submit(
       console.log('Job already exists; use collect.');
       return existing;
     }
-    const lex = lexicon ?? (await loadLexicon(root));
+    const lex = lexicon ?? (await loadLexicon());
     validateOverviews(book, lex);
     const chapters = splitChapters(
       source ?? (await download(root, book.gutenbergId)),

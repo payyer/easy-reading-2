@@ -11,6 +11,8 @@ export function SessionBootstrap() {
   useEffect(() => {
     const unsubscribe = useSession.subscribe((state, previous) => {
       if (state.user?.id !== previous.user?.id) {
+        void client.cancelQueries({ queryKey: ['admin'] });
+        client.removeQueries({ queryKey: ['admin'] });
         void client.cancelQueries({ queryKey: ['user'] });
         client.removeQueries({ queryKey: ['user'] });
       }

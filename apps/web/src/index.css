@@ -755,3 +755,77 @@
 .reader-dark .modal :focus-visible {
   outline-color: var(--color-ink);
 }
+
+.admin {
+  display: grid;
+  gap: 1.5rem;
+}
+.admin h1 {
+  font-size: 2rem;
+  font-weight: 900;
+}
+.admin h2 {
+  font-size: 1.4rem;
+  font-weight: 800;
+}
+.admin h3 {
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+.admin-form,
+.admin-form fieldset,
+.admin-field,
+.admin-list,
+.admin-section {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.admin-field span {
+  font-weight: 700;
+}
+.admin-form fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.admin-form textarea {
+  width: 100%;
+  min-height: 6rem;
+  resize: vertical;
+}
+.admin-form .admin-content {
+  min-height: 14rem;
+}
+.admin-actions {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-block: 1rem;
+}
+.admin-preview {
+  border: 3px solid var(--color-ink);
+  background: var(--color-cream-dark);
+  padding: 1rem;
+  margin-block: 1rem;
+}
+.admin-table {
+  overflow-x: auto;
+}
+.admin table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--color-cream-dark);
+}
+.admin th,
+.admin td {
+  border: 2px solid var(--color-ink);
+  text-align: left;
+  padding: 0.75rem;
+  vertical-align: top;
+}
+.admin ul {
+  list-style: disc;
+  padding-left: 1.25rem;
+}

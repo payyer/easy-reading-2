@@ -80,7 +80,7 @@ export function errorHandler(logger: Logger): ErrorRequestHandler {
     }
     // Never serialize database errors or request payloads into a response.
     // Prisma errors can embed auth write values. Do not serialize them on user routes.
-    if (/^\/api\/(auth|me)(\/|$)/.test(req.path))
+    if (/^\/api\/(auth|me|admin)(\/|$)/.test(req.path))
       logger.error('Unhandled API error');
     else logger.error({ err: error }, 'Unhandled API error');
     res.status(500).json({

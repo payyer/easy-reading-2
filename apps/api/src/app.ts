@@ -1,4 +1,11 @@
 import express from 'express';
+import { ClaudeProvider, type LLMProvider } from '@easyreading/content-core';
+import {
+  PrismaAdminRepository,
+  type AdminRepository,
+} from './repositories/admin.repository';
+import { AdminService } from './services/admin.service';
+import { createAdminRouter } from './routes/admin.routes';
 import cors from 'cors';
 import helmet from 'helmet';
 import { rateLimit } from 'express-rate-limit';
@@ -27,6 +34,8 @@ import {
 
 export interface AppDependencies {
   repository?: CatalogRepository;
+  adminRepository?: AdminRepository;
+  llmProvider?: Pick<LLMProvider, 'generate'>;
   config?: Partial<ApiConfig>;
   userRepository?: UserRepository;
   googleVerifier?: GoogleVerifier;
@@ -62,7 +71,7 @@ export function createApp(dependencies: AppDependencies = {}): express.Express {
       : apiHelmet)(req, res, next),
   );
   app.use(cors({ origin: config.CORS_ORIGIN, credentials: true }));
-  app.use(['/api/auth', '/api/me'], (_req, res, next) => {
+  app.use(['/api/auth', '/api/me', '/api/admin'], (_req, res, next) => {
     res.set('Cache-Control', 'no-store');
     next();
   });
@@ -73,7 +82,9 @@ export function createApp(dependencies: AppDependencies = {}): express.Express {
       limit: config.RATE_LIMIT_MAX,
       standardHeaders: 'draft-8',
       legacyHeaders: false,
-      skip: (req) => req.method === 'GET' && req.path === '/health',
+      skip: (req) =>
+        (req.method === 'GET' && req.path === '/health') ||
+        /^\/admin\/chapters\/[^/]+\/regenerate$/.test(req.path),
       handler: (_req, res) => {
         res.status(429).json({
           error: {
@@ -84,22 +95,36 @@ export function createApp(dependencies: AppDependencies = {}): express.Express {
       },
     }),
   );
+  app.use('/api/admin', express.json({ limit: '2mb' }));
   app.use(express.json());
   const catalog = dependencies.repository ?? new PrismaCatalogRepository();
   const users = dependencies.userRepository ?? new PrismaUserRepository();
+  const auth = new AuthService(
+    users,
+    config.JWT_SECRET,
+    dependencies.googleVerifier ??
+      new GoogleIdTokenVerifier(config.GOOGLE_CLIENT_ID),
+    dependencies.now,
+  );
+  const provider =
+    dependencies.llmProvider ??
+    (config.ANTHROPIC_API_KEY
+      ? new ClaudeProvider(config.LLM_MODEL, config.ANTHROPIC_API_KEY)
+      : undefined);
   app.use(
-    '/api',
-    createUserRouter(
-      new AuthService(
-        users,
-        config.JWT_SECRET,
-        dependencies.googleVerifier ??
-          new GoogleIdTokenVerifier(config.GOOGLE_CLIENT_ID),
-        dependencies.now,
+    '/api/admin',
+    createAdminRouter(
+      auth,
+      new AdminService(
+        dependencies.adminRepository ?? new PrismaAdminRepository(),
+        provider,
       ),
-      new MeService(users, catalog),
       config,
     ),
+  );
+  app.use(
+    '/api',
+    createUserRouter(auth, new MeService(users, catalog), config),
   );
   app.use('/api', createHealthRouter());
   app.get('/api/docs.json', (_req, res) => {

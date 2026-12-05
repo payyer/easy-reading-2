@@ -103,7 +103,7 @@ export async function importBook(
       throw new Error(
         'Book incomplete or needs_review. Review all chapters and use --hand-fixed only after manual correction.',
       );
-    const lex = lexicon ?? (await loadLexicon(root));
+    const lex = lexicon ?? (await loadLexicon());
     validateOverviews(manifest.book, lex);
     const chapters: z.infer<typeof artifactSchema>[] = [];
     for (let order = 1; order <= manifest.chapterCount; order++) {

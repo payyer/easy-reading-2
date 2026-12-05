@@ -298,6 +298,14 @@ describe('shared middleware and documentation', () => {
     expect(json.body.openapi).toMatch(/^3\.0\./);
     expect(Object.keys(json.body.paths).sort()).toEqual(
       [
+        '/api/admin/books',
+        '/api/admin/books/{id}',
+        '/api/admin/books/{id}/summaries',
+        '/api/admin/summaries/{id}',
+        '/api/admin/summaries/{id}/chapters',
+        '/api/admin/chapters/{id}',
+        '/api/admin/chapters/{id}/regenerate',
+        '/api/admin/quality',
         '/api/health',
         '/api/auth/google',
         '/api/auth/refresh',

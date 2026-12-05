@@ -1,0 +1,56 @@
+{
+  "name": "@easyreading/content-core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./dist/index.js"
+    },
+    "./prompts": {
+      "types": "./src/prompts.ts",
+      "default": "./dist/prompts.js"
+    },
+    "./validator": {
+      "types": "./src/validator.ts",
+      "default": "./dist/validator.js"
+    },
+    "./schemas": {
+      "types": "./src/schemas.ts",
+      "default": "./dist/schemas.js"
+    },
+    "./providers/types": {
+      "types": "./src/providers/types.ts",
+      "default": "./dist/providers/types.js"
+    },
+    "./providers/claude": {
+      "types": "./src/providers/claude.ts",
+      "default": "./dist/providers/claude.js"
+    },
+    "./providers/factory": {
+      "types": "./src/providers/factory.ts",
+      "default": "./dist/providers/factory.js"
+    },
+    "./providers/errors": {
+      "types": "./src/providers/errors.ts",
+      "default": "./dist/providers/errors.js"
+    }
+  },
+  "scripts": {
+    "prepare": "pnpm build",
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@easyreading/shared": "workspace:*",
+    "@anthropic-ai/sdk": "^1.17.0",
+    "syllable": "^5.0.1",
+    "wink-lemmatizer": "^3.0.4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "tsup": "^9.0.0"
+  }
+}

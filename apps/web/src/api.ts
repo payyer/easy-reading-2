@@ -29,7 +29,7 @@ export async function request<T>(
   init: RequestInit = {},
 ): Promise<T> {
   const epoch = sessionGeneration();
-  const privateRequest = path.startsWith('/me');
+  const privateRequest = path.startsWith('/me') || path.startsWith('/admin');
   const send = () => {
     const token = useSession.getState().accessToken;
     return fetch(`/api${path}`, {

@@ -12,6 +12,7 @@ import { ApiError } from './api';
 import { Skeleton } from './components';
 import { RequireSession, SessionBootstrap, RegisterRedirect } from './auth-ui';
 import { refreshSession, useSession } from './session';
+const Admin = lazy(() => import('./pages/Admin'));
 const Auth = lazy(() => import('./pages/Auth'));
 const Profile = lazy(() => import('./pages/Profile'));
 const Vocabulary = lazy(() => import('./pages/Vocabulary'));
@@ -50,6 +51,7 @@ function Layout() {
               : location.pathname.startsWith('/books/')
                 ? 'Book details'
                 : ({
+                    '/admin': 'Quản trị',
                     '/login': 'Log in',
                     '/register': 'Register',
                     '/profile': 'Your profile',
@@ -81,6 +83,7 @@ function Layout() {
                 <NavLink to="/library">My library</NavLink>
                 <NavLink to="/vocabulary">Từ vựng</NavLink>
                 <NavLink to="/profile">Profile</NavLink>
+                {user.role === 'ADMIN' && <NavLink to="/admin">Admin</NavLink>}
               </>
             ) : sessionStatus === 'loading' ? (
               <span role="status">Restoring session…</span>
@@ -105,6 +108,7 @@ function Layout() {
         <Suspense fallback={<Skeleton page />}>
           <Routes>
             <Route path="/" element={<Home />} />
+            <Route path="/admin/*" element={<Admin />} />
             <Route path="/books" element={<Books />} />
             <Route path="/books/:slug" element={<BookDetail />} />
             <Route path="/read/:id" element={<Reader />} />
