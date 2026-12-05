@@ -11,7 +11,10 @@ import { Button, Failure, Modal, Skeleton } from '../components';
 import { mapChapter } from '../reading';
 import { usePreferences } from '../preferences';
 import NotFound from './NotFound';
+import { useReadingProgress } from '../use-reading-progress';
 function ReaderContent({ chapter }: { chapter: Chapter }) {
+  const article = useRef<HTMLElement>(null);
+  const progress = useReadingProgress(chapter.id, article);
   const { fontSize, theme, setFontSize, setTheme } = usePreferences();
   const book = useQuery(bookOptions(chapter.book.slug));
   const client = useQueryClient();
@@ -28,6 +31,7 @@ function ReaderContent({ chapter }: { chapter: Chapter }) {
   const [switchError, setSwitchError] = useState<Error | null>(null);
   const [notice, setNotice] = useState('');
   const [target, setTarget] = useState<Level>(chapter.level);
+  const levels = book.data?.data.levels ?? [];
   useEffect(() => {
     document.title = `${chapter.title} · ${chapter.book.title} | EasyReading`;
   }, [chapter.title, chapter.book.title]);
@@ -56,116 +60,152 @@ function ReaderContent({ chapter }: { chapter: Chapter }) {
   }
   return (
     <div className={`reader ${theme === 'dark' ? 'reader-dark' : ''}`}>
-      <div className="reader-toolbar">
-        <Link
-          className="text-link"
-          to={`/books/${chapter.book.slug}?level=${chapter.level.toLowerCase()}`}
-        >
-          ← Contents
-        </Link>
-        <div className="flex flex-wrap items-center gap-3">
-          <label>
-            Text size{' '}
-            <select
-              className="input"
-              value={fontSize}
-              onChange={(e) => setFontSize(Number(e.target.value))}
-            >
-              {Array.from({ length: 13 }, (_, i) => i + 16).map((size) => (
-                <option key={size} value={size}>
-                  {size}px
-                </option>
-              ))}
-            </select>
-          </label>
-          <Button
-            aria-pressed={theme === 'dark'}
-            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+      <div className="reader-inner page-container">
+        <div className="reader-toolbar">
+          <Link
+            className="text-link"
+            to={`/books/${chapter.book.slug}?level=${chapter.level.toLowerCase()}`}
           >
-            {theme === 'dark' ? 'Light mode' : 'Dark mode'}
-          </Button>
-          <Button onClick={() => setHelp(true)}>Reading help</Button>
-        </div>
-        <div>
-          {book.isPending ? (
-            <p role="status">Loading available levels…</p>
-          ) : book.isError ? (
-            <Failure error={book.error} retry={() => void book.refetch()} />
-          ) : book.data.data.levels.length ? (
+            ← Contents
+          </Link>
+          <div className="reader-controls">
             <label>
-              Reading level{' '}
+              Text size{' '}
               <select
                 className="input"
-                value={chapter.level}
-                disabled={switching}
-                onChange={(e) => void switchLevel(e.target.value as Level)}
+                value={fontSize}
+                onChange={(e) => setFontSize(Number(e.target.value))}
               >
-                {book.data.data.levels.map((level) => (
-                  <option key={level} value={level}>
-                    {level[0] + level.slice(1).toLowerCase()}
+                {Array.from({ length: 13 }, (_, i) => i + 16).map((size) => (
+                  <option key={size} value={size}>
+                    {size}px
                   </option>
                 ))}
               </select>
             </label>
-          ) : (
-            <p>No other levels are available.</p>
+            <label>
+              Reading level
+              <select
+                className="input"
+                value={chapter.level}
+                disabled={
+                  book.isPending || book.isError || switching || !levels.length
+                }
+                onChange={(e) => void switchLevel(e.target.value as Level)}
+              >
+                {levels.length ? (
+                  levels.map((level) => (
+                    <option key={level} value={level}>
+                      {level[0] + level.slice(1).toLowerCase()}
+                    </option>
+                  ))
+                ) : (
+                  <option value={chapter.level}>
+                    {book.isPending
+                      ? 'Loading…'
+                      : book.isError
+                        ? 'Unavailable'
+                        : 'No levels'}
+                  </option>
+                )}
+              </select>
+            </label>
+            <Button
+              aria-pressed={theme === 'dark'}
+              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+            >
+              {theme === 'dark' ? 'Light mode' : 'Dark mode'}
+            </Button>
+            <Button onClick={() => setHelp(true)}>Reading help</Button>
+          </div>
+          {(book.isPending ||
+            book.isError ||
+            !levels.length ||
+            switching ||
+            switchError ||
+            notice) && (
+            <div className="reader-toolbar-feedback">
+              {book.isPending && <p role="status">Loading available levels…</p>}
+              {book.isError && (
+                <div className="reader-toolbar-error" role="alert">
+                  <p>{book.error.message}</p>
+                  <Button onClick={() => void book.refetch()}>
+                    Retry levels
+                  </Button>
+                </div>
+              )}
+              {book.isSuccess && !levels.length && (
+                <p>No other levels are available.</p>
+              )}
+              {switching && <p role="status">Opening your new level…</p>}
+              {switchError && (
+                <div className="reader-toolbar-error" role="alert">
+                  <p>{switchError.message}</p>
+                  <Button onClick={() => void switchLevel(target)}>
+                    Retry level change
+                  </Button>
+                </div>
+              )}
+              {notice && <p role="status">{notice}</p>}
+            </div>
           )}
-          {switching && <p role="status">Opening your new level…</p>}
-          {switchError && (
-            <Failure
-              error={switchError}
-              retry={() => void switchLevel(target)}
-            />
-          )}
-          <p role="status">{notice}</p>
         </div>
-      </div>
-      <article className="reading-content" style={{ fontSize }}>
-        <p className="font-sans text-sm">
-          {chapter.book.title} / Chapter {chapter.order} ·{' '}
-          {chapter.estimatedMinutes} min read
-        </p>
-        <h1>{chapter.title}</h1>
-        {chapter.content.trim() ? (
-          chapter.content.split(/\r?\n\s*\r?\n/).map((paragraph, i) => (
-            <p key={i} className="whitespace-pre-line">
-              {paragraph}
+        {progress.error && (
+          <div role="alert">
+            <p>{progress.error}</p>
+            <Button onClick={progress.retry}>Retry progress</Button>
+          </div>
+        )}
+        <article ref={article} className="reading-content" style={{ fontSize }}>
+          <p className="font-sans text-sm">
+            {chapter.book.title} / Chapter {chapter.order} ·{' '}
+            {chapter.estimatedMinutes} min read
+          </p>
+          <h1>{chapter.title}</h1>
+          {chapter.content.trim() ? (
+            chapter.content.split(/\r?\n\s*\r?\n/).map((paragraph, i) => (
+              <p key={i} className="whitespace-pre-line">
+                {paragraph}
+              </p>
+            ))
+          ) : (
+            <p>
+              This chapter has no text yet. Choose another chapter from the
+              contents.
             </p>
-          ))
-        ) : (
-          <p>
-            This chapter has no text yet. Choose another chapter from the
-            contents.
-          </p>
+          )}
+        </article>
+        <nav aria-label="Chapter navigation" className="chapter-nav">
+          {chapter.previousChapterId ? (
+            <Link className="button" to={`/read/${chapter.previousChapterId}`}>
+              ← Previous chapter
+            </Link>
+          ) : (
+            <span>First chapter</span>
+          )}
+          {chapter.nextChapterId ? (
+            <Link className="button" to={`/read/${chapter.nextChapterId}`}>
+              Next chapter →
+            </Link>
+          ) : (
+            <Link className="button" to={`/books/${chapter.book.slug}`}>
+              Chapter complete! Back to book →
+            </Link>
+          )}
+        </nav>
+        {help && (
+          <Modal
+            title="Make yourself comfortable"
+            onClose={() => setHelp(false)}
+          >
+            <p>
+              Adjust text size and light or dark mode above. Your preferences
+              stay on this device. Switching levels opens the same chapter
+              number, or the nearest available chapter if it is missing.
+            </p>
+          </Modal>
         )}
-      </article>
-      <nav aria-label="Chapter navigation" className="chapter-nav">
-        {chapter.previousChapterId ? (
-          <Link className="button" to={`/read/${chapter.previousChapterId}`}>
-            ← Previous chapter
-          </Link>
-        ) : (
-          <span>First chapter</span>
-        )}
-        {chapter.nextChapterId ? (
-          <Link className="button" to={`/read/${chapter.nextChapterId}`}>
-            Next chapter →
-          </Link>
-        ) : (
-          <Link className="button" to={`/books/${chapter.book.slug}`}>
-            Chapter complete! Back to book →
-          </Link>
-        )}
-      </nav>
-      {help && (
-        <Modal title="Make yourself comfortable" onClose={() => setHelp(false)}>
-          <p>
-            Adjust text size and light or dark mode above. Your preferences stay
-            on this device. Switching levels opens the same chapter number, or
-            the nearest available chapter if it is missing.
-          </p>
-        </Modal>
-      )}
+      </div>
     </div>
   );
 }

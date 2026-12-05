@@ -12,6 +12,8 @@ import {
   Skeleton,
 } from '../components';
 import NotFound from './NotFound';
+import { useSession } from '../session';
+import { BookmarkToggle } from '../user-components';
 function Chapters({ slug, level }: { slug: string; level: Level }) {
   const summary = useQuery(summaryOptions(slug, level));
   if (summary.isPending) return <Skeleton />;
@@ -46,6 +48,7 @@ function Chapters({ slug, level }: { slug: string; level: Level }) {
   );
 }
 export default function BookDetail() {
+  const user = useSession((s) => s.user);
   const { slug = '' } = useParams();
   const [params, setParams] = useSearchParams();
   const valid = bookParamsSchema.safeParse({ slug }).success;
@@ -62,7 +65,11 @@ export default function BookDetail() {
   const level =
     parsed.success && data.levels.includes(parsed.data)
       ? parsed.data
-      : data.levels[0];
+      : !params.has('level') &&
+          user &&
+          data.levels.includes(user.preferredLevel)
+        ? user.preferredLevel
+        : data.levels[0];
   return (
     <>
       <Link className="text-link" to="/books">
@@ -78,12 +85,15 @@ export default function BookDetail() {
             {data.publishedYear !== null ? ` · ${data.publishedYear}` : ''}
           </p>
           <p className="my-6 leading-relaxed">{data.description}</p>
-          <a
-            className="text-link"
-            href={`https://www.gutenberg.org/ebooks/${data.gutenbergId}`}
-          >
-            Original on Project Gutenberg ↗
-          </a>
+          <div className="book-actions">
+            <BookmarkToggle slug={slug} />
+            <a
+              className="text-link"
+              href={`https://www.gutenberg.org/ebooks/${data.gutenbergId}`}
+            >
+              Original on Project Gutenberg ↗
+            </a>
+          </div>
         </div>
       </section>
       <section aria-labelledby="level-title">

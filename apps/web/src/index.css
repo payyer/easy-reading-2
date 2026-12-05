@@ -1,6 +1,8 @@
 @import "tailwindcss";
 
 @theme {
+  --container-page: 75rem;
+  --spacing-page-gutter: clamp(1rem, 3vw, 1.5rem);
   --color-ink: #141414;
   --color-cream: #fff8ec;
   --color-cream-dark: #fff1d6;
@@ -75,6 +77,12 @@
   }
 }
 @layer components {
+  .page-container {
+    width: 100%;
+    max-width: var(--container-page);
+    margin-inline: auto;
+    padding-inline: var(--spacing-page-gutter);
+  }
   .button {
     display: inline-flex;
     align-items: center;
@@ -148,9 +156,7 @@
     border-bottom: 3px solid var(--color-ink);
   }
   .header-inner {
-    max-width: 1200px;
-    margin: auto;
-    padding: 1.25rem;
+    padding-block: 1.25rem;
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -164,7 +170,9 @@
   }
   .site-header nav {
     display: flex;
-    gap: 1.5rem;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.25rem;
+    align-items: center;
     font-weight: 700;
   }
   .site-header nav a {
@@ -176,11 +184,9 @@
     text-underline-offset: 6px;
   }
   .main-shell {
-    max-width: 1200px;
     /* Hold the footer below the first viewport while route/data content loads. */
     min-height: 100svh;
-    margin: auto;
-    padding: 2.5rem 1.25rem 4rem;
+    padding-block: 2.5rem 4rem;
   }
   .route-skeleton {
     min-height: calc(100svh - 6.5rem);
@@ -194,7 +200,9 @@
   .site-footer {
     background: var(--color-wood-dark);
     color: var(--color-cream);
-    padding: 2rem max(1.25rem, calc((100vw - 1160px) / 2));
+    padding-block: 2rem;
+  }
+  .footer-inner {
     display: flex;
     gap: 2rem;
     justify-content: space-between;
@@ -300,6 +308,30 @@
     display: grid;
     gap: 2rem;
   }
+  .book-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 1.25rem 1.5rem;
+    margin-top: 1.5rem;
+  }
+  .book-actions > .text-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 3.25rem;
+    max-width: 100%;
+    line-height: 1.7;
+  }
+  .bookmark-action {
+    display: grid;
+    gap: 1rem;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .bookmark-action [role="alert"] {
+    max-width: 45ch;
+    line-height: 1.7;
+  }
   .chapter-list {
     border-top: 3px solid var(--color-ink);
   }
@@ -340,7 +372,7 @@
   }
   .about {
     max-width: 65ch;
-    margin: auto;
+    margin: 0;
     line-height: 1.8;
   }
   .about h2 {
@@ -354,9 +386,15 @@
     max-width: none;
     padding: 0;
   }
+  .reader-shell > .route-skeleton,
+  .reader-shell > .state {
+    max-width: var(--container-page);
+    margin-inline: auto;
+    padding-inline: var(--spacing-page-gutter);
+  }
   .reader {
     min-height: 100svh;
-    padding: 1.5rem max(1.25rem, calc((100vw - 1100px) / 2)) 3rem;
+    padding-block: 1.5rem 3rem;
     background: var(--color-cream);
     color: var(--color-ink);
   }
@@ -373,9 +411,38 @@
     box-shadow: var(--shadow-hard);
     padding: 1rem;
   }
-  .reader-toolbar select {
-    width: auto;
-    max-width: 100%;
+  .reader-toolbar > .text-link {
+    justify-self: start;
+  }
+  .reader-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+    gap: 1rem;
+    font-size: 0.875rem;
+  }
+  .reader-controls label {
+    min-width: 0;
+  }
+  .reader-controls select,
+  .reader-controls > .button {
+    width: 100%;
+    min-width: 0;
+    height: 3.25rem;
+  }
+  .reader-controls > .button {
+    padding-inline: 0.5rem;
+  }
+  .reader-toolbar-feedback {
+    display: grid;
+    gap: 0.75rem;
+    line-height: 1.7;
+  }
+  .reader-toolbar-error {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem;
   }
   .reading-content {
     max-width: 65ch;
@@ -394,6 +461,253 @@
   }
   .mascot {
     image-rendering: pixelated;
+  }
+  .auth-form {
+    display: grid;
+    gap: 1.25rem;
+    margin-block: 1.75rem 0;
+  }
+  .auth-form label {
+    display: grid;
+    gap: 0.5rem;
+    font-weight: 700;
+  }
+  .profile-page {
+    max-width: 65ch;
+  }
+  .profile-intro {
+    line-height: 1.8;
+    margin-block: 0 2rem;
+  }
+  .profile-card {
+    background: var(--color-cream-dark);
+  }
+  .profile-email {
+    margin-top: 0.5rem;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+  .profile-feedback {
+    min-height: 1.75rem;
+  }
+  .profile-feedback [role="alert"] {
+    color: var(--color-danger);
+  }
+  .profile-logout {
+    border-top: 2px solid var(--color-ink);
+    padding-top: 1.5rem;
+    display: grid;
+    gap: 1rem;
+  }
+  .profile-logout p {
+    font-size: 0.875rem;
+    line-height: 1.7;
+  }
+  .profile-logout .button {
+    justify-self: start;
+    background: var(--color-cream);
+  }
+  .login-page {
+    max-width: 64rem;
+    margin: clamp(0rem, 2vw, 2rem) auto;
+  }
+  .login-card {
+    display: grid;
+    padding: 0;
+    background: var(--color-cream-dark);
+  }
+  .login-story,
+  .login-panel {
+    min-width: 0;
+    padding: clamp(1.25rem, 3vw, 2.5rem);
+  }
+  .login-story {
+    background: var(--color-sun);
+    border-bottom: 3px solid var(--color-ink);
+  }
+  .login-story h1 {
+    font-size: clamp(2.25rem, 4vw, 3.5rem);
+  }
+  .login-story h1 span {
+    color: var(--color-wood);
+  }
+  .login-story > p {
+    line-height: 1.8;
+    max-width: 32ch;
+  }
+  .login-benefits {
+    display: grid;
+    gap: 1.25rem;
+    margin-top: 2rem;
+  }
+  .login-benefits li {
+    display: flex;
+    align-items: start;
+    gap: 1rem;
+  }
+  .login-benefits .eyebrow {
+    border: 2px solid var(--color-ink);
+    padding: 0.35rem;
+    background: var(--color-cream);
+  }
+  .login-benefits strong {
+    font-size: 1rem;
+    font-weight: 900;
+  }
+  .login-benefits p {
+    margin-top: 0.25rem;
+    font-size: 0.875rem;
+    line-height: 1.7;
+  }
+  .login-art {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-top: 2rem;
+  }
+  .login-art .mascot {
+    width: 100px;
+    height: auto;
+  }
+  .login-art > svg:first-child {
+    flex-shrink: 0;
+    width: 24px;
+  }
+  .login-art p {
+    max-width: 10ch;
+    font-size: 0.875rem;
+    font-weight: 800;
+  }
+  .login-panel {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .login-panel h2 {
+    margin-block: 0.75rem;
+    font-size: clamp(1.5rem, 3vw, 2rem);
+  }
+  .login-intro {
+    font-size: 0.9375rem;
+    line-height: 1.8;
+  }
+  .login-signin {
+    margin-top: 2rem;
+  }
+  .google-button-frame {
+    border: 3px solid var(--color-ink);
+    border-radius: 2px;
+    box-shadow: var(--shadow-hard);
+    background: var(--color-cream);
+    padding: 0.75rem;
+  }
+  .google-button-slot,
+  .google-button-placeholder {
+    width: 100%;
+    min-height: 44px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  .google-button-placeholder {
+    font-size: 0.875rem;
+    font-weight: 700;
+    text-align: center;
+  }
+  .login-feedback {
+    min-height: 4rem;
+    padding-top: 1rem;
+    display: flex;
+    flex-direction: column;
+    align-items: start;
+    gap: 0.75rem;
+    font-size: 0.8125rem;
+    line-height: 1.7;
+  }
+  .login-feedback [role="alert"] {
+    color: var(--color-danger);
+  }
+  .login-guest {
+    border-top: 2px solid var(--color-ink);
+    padding-top: 1.5rem;
+    font-size: 0.875rem;
+    line-height: 1.8;
+  }
+  .login-guest strong {
+    font-weight: 900;
+  }
+  .login-guest .text-link {
+    display: inline-block;
+    margin-top: 0.75rem;
+  }
+  .login-privacy {
+    margin-top: 1.5rem;
+    font-size: 0.75rem;
+    line-height: 1.8;
+  }
+  @media (min-width: 768px) {
+    .reader-controls {
+      grid-template-columns: 8rem 13rem max-content max-content;
+    }
+    .login-card {
+      grid-template-columns: 0.95fr 1.05fr;
+    }
+    .login-story {
+      border-bottom: 0;
+      border-right: 3px solid var(--color-ink);
+    }
+  }
+  @media (max-width: 639px) {
+    .header-inner {
+      gap: 0.5rem;
+      padding-block: 1rem;
+    }
+    .site-header nav {
+      width: 100%;
+      justify-content: space-between;
+      gap: 0.25rem 0.75rem;
+      font-size: 0.8125rem;
+    }
+    .site-header nav a {
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+    }
+    .main-shell {
+      padding-block: 2rem 3rem;
+    }
+    .reader-shell {
+      padding: 0;
+    }
+    .login-story,
+    .login-panel {
+      padding: 1.25rem;
+    }
+    .login-story h1 {
+      font-size: 2rem;
+      margin-block: 0.75rem 1rem;
+    }
+    .login-story > p,
+    .login-art {
+      display: none;
+    }
+    .login-benefits {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.75rem;
+      margin-top: 1.25rem;
+    }
+    .login-benefits li {
+      gap: 0.5rem;
+    }
+    .login-benefits .eyebrow {
+      flex-shrink: 0;
+    }
+    .login-benefits strong {
+      font-size: 0.875rem;
+    }
+    .login-benefits p {
+      display: none;
+    }
   }
 }
 @media (min-width: 640px) {

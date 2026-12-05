@@ -12,6 +12,16 @@ import {
   levelSchema,
   summaryParamsSchema,
   summaryResponseSchema,
+  googleSignInSchema,
+  profilePatchSchema,
+  progressInputSchema,
+  userResponseSchema,
+  sessionResponseSchema,
+  okResponseSchema,
+  progressResponseSchema,
+  bookmarksResponseSchema,
+  continueResponseSchema,
+  emptyQuerySchema,
 } from '@easyreading/shared';
 
 const jsonSchema = (schema: z.ZodType, io: 'input' | 'output' = 'output') => {
@@ -72,7 +82,14 @@ const operation = (
 export const openApiDocument = {
   openapi: '3.0.3',
   info: { title: 'EasyReading API', version: '1.0.0' },
+  components: {
+    securitySchemes: {
+      bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
+      refreshCookie: { type: 'apiKey', in: 'cookie', name: 'refresh' },
+    },
+  },
   paths: {
+    ...userPaths(),
     '/api/health': {
       get: operation(
         'Process health (not rate limited)',
@@ -121,3 +138,135 @@ export const openApiDocument = {
     },
   },
 };
+
+function userPaths() {
+  const result: Record<string, Record<string, unknown>> = {};
+  function add(
+    path: string,
+    method: string,
+    summary: string,
+    response: z.ZodType,
+    body?: z.ZodType,
+    security: 'bearerAuth' | 'refreshCookie' | null = 'bearerAuth',
+    status = 200,
+  ) {
+    const params = path.includes('{chapterId}')
+      ? [
+          {
+            name: 'chapterId',
+            in: 'path',
+            required: true,
+            schema: jsonSchema(chapterParamsSchema, 'input').properties?.id,
+          },
+        ]
+      : path.includes('{slug}')
+        ? parameters(bookParamsSchema, 'path')
+        : [];
+    result[path] ??= {};
+    result[path][method] = {
+      summary,
+      parameters: params,
+      security: security ? [{ [security]: [] }] : [],
+      description:
+        'Strict input; no query parameters. Responses use Cache-Control: no-store. Auth endpoints reject untrusted Origin headers. Google sign-in accepts an ID token credential (maximum 8192 characters), verifies signature, audience, issuer, expiry and verified email; accounts are identified only by Google subject. Invalid tokens return 401, email collisions on new subjects return 409, missing configuration or Google key outages return 503. Refresh rotates the Secure, HttpOnly, SameSite=Strict cookie (Path=/api/auth). Within 10 seconds reuse returns REFRESH_CONFLICT (409) without clearing the cookie; later reuse revokes the family.',
+      ...(body
+        ? {
+            requestBody: {
+              required: true,
+              content: {
+                'application/json': { schema: jsonSchema(body, 'input') },
+              },
+            },
+          }
+        : {}),
+      responses: {
+        [status]: {
+          description: 'Success',
+          content: { 'application/json': { schema: jsonSchema(response) } },
+        },
+        ...Object.fromEntries(
+          [400, 401, 403, 404, 409, 429, 500, 503].map((code) => [
+            code,
+            {
+              description: 'Request failed (409 includes REFRESH_CONFLICT)',
+              content: {
+                'application/json': { schema: jsonSchema(errorResponseSchema) },
+              },
+            },
+          ]),
+        ),
+      },
+    };
+  }
+  add(
+    '/api/auth/google',
+    'post',
+    'Verify Google ID token and start a session',
+    sessionResponseSchema,
+    googleSignInSchema,
+    null,
+  );
+  add(
+    '/api/auth/refresh',
+    'post',
+    'Rotate refresh cookie and issue an access token',
+    sessionResponseSchema,
+    emptyQuerySchema,
+    'refreshCookie',
+  );
+  add(
+    '/api/auth/logout',
+    'post',
+    'Revoke refresh family and clear cookie',
+    okResponseSchema,
+    emptyQuerySchema,
+    'refreshCookie',
+  );
+  add('/api/me', 'get', 'Current profile', userResponseSchema);
+  add(
+    '/api/me',
+    'patch',
+    'Update display name or default level',
+    userResponseSchema,
+    profilePatchSchema,
+  );
+  add(
+    '/api/me/progress/{chapterId}',
+    'get',
+    'Saved chapter progress (null if unread)',
+    progressResponseSchema,
+  );
+  add(
+    '/api/me/progress/{chapterId}',
+    'put',
+    'Save chapter percent (last write wins)',
+    progressResponseSchema,
+    progressInputSchema,
+  );
+  add(
+    '/api/me/continue-reading',
+    'get',
+    'Latest chapter per book; advance at 98%, omit completed books; at most 12',
+    continueResponseSchema,
+  );
+  add(
+    '/api/me/bookmarks',
+    'get',
+    'My bookmarked books',
+    bookmarksResponseSchema,
+  );
+  add(
+    '/api/me/bookmarks/{slug}',
+    'put',
+    'Bookmark a book idempotently',
+    okResponseSchema,
+    emptyQuerySchema,
+  );
+  add(
+    '/api/me/bookmarks/{slug}',
+    'delete',
+    'Remove bookmark idempotently',
+    okResponseSchema,
+  );
+  return result;
+}

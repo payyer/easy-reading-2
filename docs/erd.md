@@ -12,6 +12,7 @@ erDiagram
     User ||--o{ Bookmark : saves
     Book ||--o{ Bookmark : receives
     User ||--o{ SavedWord : learns
+    User ||--o{ RefreshToken : authenticates
     Chapter |o--o{ SavedWord : contextualizes
 
     Book {
@@ -50,7 +51,7 @@ erDiagram
     User {
         string id PK
         string email UK
-        string passwordHash
+        string googleSub UK "required, Google subject"
         string displayName
         Role role "default USER"
         Level preferredLevel "default BEGINNER"
@@ -62,6 +63,15 @@ erDiagram
         string chapterId PK,FK "indexed"
         float progressPercent "0 to 100, default 0"
         datetime updatedAt
+    }
+    RefreshToken {
+        string id PK
+        string userId FK "indexed"
+        string tokenHash UK
+        string familyId "indexed"
+        datetime expiresAt
+        datetime usedAt "nullable"
+        datetime revokedAt "nullable"
     }
     Bookmark {
         string userId PK,FK
@@ -89,6 +99,13 @@ progress. Deleting a summary cascades to its chapters and their progress.
 Deleting a chapter sets saved words' `chapterId` to null, preserving definitions
 and context sentences. Deleting a user cascades only to that user's records.
 Upserts in the seed preserve existing book, summary, and chapter IDs.
+
+Accounts use Google Identity Services only. `googleSub` is the required unique
+identity; email remains unique contact data and is never used to link identities.
+The Google-only migration runs after the initial and refresh-token migrations,
+locks User and fails if any users exist. It does not delete or silently convert
+existing accounts. The seed creates no users. Refresh tokens contain only hashes;
+deleting a user cascades to every token in their refresh families.
 
 Unknown publication years and unavailable covers are nullable. A Gutenberg ID is
 required because this catalog uses Project Gutenberg books. `progressPercent`

@@ -10,6 +10,11 @@ import {
 } from 'react-router-dom';
 import { ApiError } from './api';
 import { Skeleton } from './components';
+import { RequireSession, SessionBootstrap, RegisterRedirect } from './auth-ui';
+import { refreshSession, useSession } from './session';
+const Auth = lazy(() => import('./pages/Auth'));
+const Profile = lazy(() => import('./pages/Profile'));
+const Library = lazy(() => import('./pages/Library'));
 const Home = lazy(() => import('./pages/Home'));
 const Books = lazy(() => import('./pages/Books'));
 const BookDetail = lazy(() => import('./pages/BookDetail'));
@@ -27,6 +32,8 @@ const client = new QueryClient({
   },
 });
 function Layout() {
+  const user = useSession((s) => s.user);
+  const sessionStatus = useSession((s) => s.status);
   const location = useLocation();
   const previousPath = useRef(location.pathname);
   useLayoutEffect(() => {
@@ -41,7 +48,12 @@ function Layout() {
               ? 'Read'
               : location.pathname.startsWith('/books/')
                 ? 'Book details'
-                : 'Page not found';
+                : ({
+                    '/login': 'Log in',
+                    '/register': 'Register',
+                    '/profile': 'Your profile',
+                    '/library': 'My library',
+                  }[location.pathname] ?? 'Page not found');
     document.title = `${title} | EasyReading`;
     // Comparing paths also skips StrictMode's repeated mount effect.
     if (previousPath.current === location.pathname) return;
@@ -55,20 +67,37 @@ function Layout() {
         Skip to content
       </a>
       <header className="site-header">
-        <div className="header-inner">
+        <div className="header-inner page-container">
           <Link className="brand" to="/">
             EasyReading<span className="text-grass">.</span>
           </Link>
           <nav aria-label="Main navigation">
             <NavLink to="/books">Books</NavLink>
             <NavLink to="/about">About</NavLink>
+            {user ? (
+              <>
+                <NavLink to="/library">My library</NavLink>
+                <NavLink to="/profile">Profile</NavLink>
+              </>
+            ) : sessionStatus === 'loading' ? (
+              <span role="status">Restoring session…</span>
+            ) : sessionStatus === 'unavailable' ? (
+              <button
+                className="text-link"
+                onClick={() => void refreshSession().catch(() => undefined)}
+              >
+                Retry session
+              </button>
+            ) : (
+              <NavLink to="/login">Log in</NavLink>
+            )}
           </nav>
         </div>
       </header>
       <main
         id="main-content"
         tabIndex={-1}
-        className={`main-shell ${location.pathname.startsWith('/read/') ? 'reader-shell' : ''}`}
+        className={`main-shell page-container ${location.pathname.startsWith('/read/') ? 'reader-shell' : ''}`}
       >
         <Suspense fallback={<Skeleton page />}>
           <Routes>
@@ -77,18 +106,38 @@ function Layout() {
             <Route path="/books/:slug" element={<BookDetail />} />
             <Route path="/read/:id" element={<Reader />} />
             <Route path="/about" element={<About />} />
+            <Route path="/login" element={<Auth />} />
+            <Route path="/register" element={<RegisterRedirect />} />
+            <Route
+              path="/profile"
+              element={
+                <RequireSession>
+                  <Profile />
+                </RequireSession>
+              }
+            />
+            <Route
+              path="/library"
+              element={
+                <RequireSession>
+                  <Library />
+                </RequireSession>
+              }
+            />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>
       </main>
       <footer className="site-footer">
-        <div>
-          <Link className="font-extrabold" to="/">
-            EasyReading.
-          </Link>
-          <p>One page at a time.</p>
+        <div className="footer-inner page-container">
+          <div>
+            <Link className="font-extrabold" to="/">
+              EasyReading.
+            </Link>
+            <p>One page at a time.</p>
+          </div>
+          <Link to="/about">Sources & disclaimer</Link>
         </div>
-        <Link to="/about">Sources & disclaimer</Link>
       </footer>
     </>
   );
@@ -96,6 +145,7 @@ function Layout() {
 export default function App() {
   return (
     <QueryClientProvider client={client}>
+      <SessionBootstrap />
       <BrowserRouter>
         <Layout />
       </BrowserRouter>

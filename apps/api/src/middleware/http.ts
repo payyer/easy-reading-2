@@ -22,7 +22,7 @@ export function validate(
   };
 }
 export function errorHandler(logger: Logger): ErrorRequestHandler {
-  return (error: unknown, _req, res, next) => {
+  return (error: unknown, req, res, next) => {
     if (res.headersSent) {
       next(error);
       return;
@@ -79,7 +79,10 @@ export function errorHandler(logger: Logger): ErrorRequestHandler {
       }
     }
     // Never serialize database errors or request payloads into a response.
-    logger.error({ err: error }, 'Unhandled API error');
+    // Prisma errors can embed auth write values. Do not serialize them on user routes.
+    if (/^\/api\/(auth|me)(\/|$)/.test(req.path))
+      logger.error('Unhandled API error');
+    else logger.error({ err: error }, 'Unhandled API error');
     res.status(500).json({
       error: { code: 'INTERNAL_ERROR', message: 'Internal server error' },
     });

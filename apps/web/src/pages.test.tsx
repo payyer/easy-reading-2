@@ -1,5 +1,6 @@
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -18,6 +19,8 @@ import Books from './pages/Books';
 import Home from './pages/Home';
 import BookDetail from './pages/BookDetail';
 import Reader from './pages/Reader';
+import { useSession } from './session';
+import { usePreferences } from './preferences';
 const book = {
   slug: 'alice',
   title: 'Alice',
@@ -76,8 +79,20 @@ function setup(path: string | string[]) {
     </QueryClientProvider>,
   );
 }
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  cleanup();
+  useSession.setState({ user: null, accessToken: null, status: 'ready' });
+  usePreferences.setState({ theme: 'light' });
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+async function advanceDebounce(milliseconds: number) {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(milliseconds);
+  });
+}
 it('debounces search, resets the page and preserves genre', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   vi.stubGlobal(
     'fetch',
     vi.fn(
@@ -98,10 +113,13 @@ it('debounces search, resets the page and preserves genre', async () => {
   const input = screen.getByRole('searchbox');
   fireEvent.change(input, { target: { value: 'Alice' } });
   input.focus();
-  await waitFor(() =>
-    expect(screen.getByLabelText('URL').textContent).toBe(
-      '/books?q=Alice&genre=Fantasy',
-    ),
+  await advanceDebounce(399);
+  expect(screen.getByLabelText('URL').textContent).toBe(
+    '/books?page=2&genre=Fantasy',
+  );
+  await advanceDebounce(1);
+  expect(screen.getByLabelText('URL').textContent).toBe(
+    '/books?q=Alice&genre=Fantasy',
   );
   expect(document.activeElement).toBe(input);
   expect((input as HTMLInputElement).value).toBe('Alice');
@@ -143,14 +161,182 @@ it('preserves paragraphs and switches to the matching order using available leve
   expect(await screen.findByText('First paragraph.')).toBeTruthy();
   expect(screen.getByText('Second paragraph.').tagName).toBe('P');
   const select = await screen.findByLabelText('Reading level');
-  expect(select.querySelectorAll('option').length).toBe(2);
+  await waitFor(() => expect(select.querySelectorAll('option').length).toBe(2));
   fireEvent.change(select, { target: { value: 'ADVANCED' } });
   await waitFor(() =>
     expect(screen.getByLabelText('URL').textContent).toBe(`/read/${nextId}`),
   );
 });
 
+it.each(['guest', 'signed-in', 'save-error', 'load-error'])(
+  'keeps bookmark controls and Gutenberg in separate spaced action items: %s',
+  async (variant) => {
+    useSession.setState({
+      user:
+        variant === 'guest'
+          ? null
+          : {
+              id: 'reader',
+              email: 'reader@example.com',
+              displayName: 'Reader',
+              role: 'USER',
+              preferredLevel: 'BEGINNER',
+            },
+      accessToken: variant === 'guest' ? null : 'access',
+      status: 'ready',
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init: RequestInit) => {
+        if (url === '/api/me/bookmarks' && variant === 'load-error')
+          return new Response(
+            JSON.stringify({
+              error: {
+                code: 'INTERNAL_ERROR',
+                message: 'Unable to load bookmarks',
+              },
+            }),
+            { status: 500 },
+          );
+        if (url === '/api/me/bookmarks')
+          return new Response(JSON.stringify({ data: [] }));
+        if (init.method === 'PUT')
+          return new Response(
+            JSON.stringify({
+              error: {
+                code: 'INTERNAL_ERROR',
+                message: 'Unable to save bookmark',
+              },
+            }),
+            { status: 500 },
+          );
+        return new Response(
+          JSON.stringify({
+            data: url.includes('/summaries/')
+              ? { level: 'BEGINNER', overview: '', chapters: [] }
+              : book,
+          }),
+        );
+      }),
+    );
+    setup('/books/alice');
+    const source = await screen.findByRole('link', {
+      name: /Original on Project Gutenberg/,
+    });
+    const control =
+      variant === 'guest'
+        ? screen.getByRole('link', { name: 'Log in to bookmark' })
+        : await screen.findByRole('button', {
+            name: variant === 'load-error' ? 'Try again' : 'Bookmark book',
+          });
+    const row = source.closest('.book-actions');
+    expect(row).toBeTruthy();
+    expect(control.closest('.book-actions')).toBe(row);
+    expect(source.parentElement).toBe(row);
+    expect(control.contains(source)).toBe(false);
+    if (variant === 'save-error') {
+      fireEvent.click(control);
+      const error = await screen.findByRole('alert');
+      expect(error.textContent).toContain('Unable to save bookmark');
+      expect(error.closest('.bookmark-action')).toBe(
+        control.closest('.bookmark-action'),
+      );
+    }
+    if (variant === 'load-error')
+      expect(
+        screen.getByRole('alert').closest('.bookmark-action'),
+      ).toBeTruthy();
+    expect(source.closest('.bookmark-action')).toBeNull();
+  },
+);
+
+it('keeps the reader controls in order through loading, error, retry, dark mode and level-switch notices', async () => {
+  let finishBook!: (response: Response) => void;
+  const pendingBook = new Promise<Response>((resolve) => {
+    finishBook = resolve;
+  });
+  let bookAttempts = 0,
+    summaryAttempts = 0;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      if (url.includes('/chapters/'))
+        return new Response(JSON.stringify({ data: chapter }));
+      if (url.includes('/summaries/')) {
+        if (++summaryAttempts === 1)
+          return new Response(
+            JSON.stringify({
+              error: {
+                code: 'INTERNAL_ERROR',
+                message: 'Unable to switch right now',
+              },
+            }),
+            { status: 500 },
+          );
+        return new Response(
+          JSON.stringify({
+            data: { level: 'ADVANCED', overview: '', chapters: [] },
+          }),
+        );
+      }
+      return ++bookAttempts === 1
+        ? pendingBook
+        : new Response(JSON.stringify({ data: book }));
+    }),
+  );
+  setup(`/read/${id}`);
+  await screen.findByText('First paragraph.');
+  const size = screen.getByLabelText('Text size'),
+    level = screen.getByLabelText('Reading level') as HTMLSelectElement;
+  const controls = size.closest('.reader-controls');
+  expect(controls).toBeTruthy();
+  expect(level.closest('.reader-controls')).toBe(controls);
+  expect([...controls!.children].map((element) => element.tagName)).toEqual([
+    'LABEL',
+    'LABEL',
+    'BUTTON',
+    'BUTTON',
+  ]);
+  expect(level.disabled).toBe(true);
+  expect(
+    screen.getByText('Loading available levels…').closest('.reader-controls'),
+  ).toBeNull();
+  await act(async () =>
+    finishBook(
+      new Response(
+        JSON.stringify({
+          error: { code: 'INTERNAL_ERROR', message: 'Unable to load levels' },
+        }),
+        { status: 500 },
+      ),
+    ),
+  );
+  await screen.findByText('Unable to load levels');
+  expect(level.disabled).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Retry levels' }));
+  await waitFor(() => expect(level.disabled).toBe(false));
+  expect(level.options.length).toBe(2);
+  fireEvent.click(screen.getByRole('button', { name: 'Dark mode' }));
+  expect(
+    screen
+      .getByRole('button', { name: 'Light mode' })
+      .getAttribute('aria-pressed'),
+  ).toBe('true');
+  expect(controls!.closest('.reader-dark')).toBeTruthy();
+  fireEvent.change(level, { target: { value: 'ADVANCED' } });
+  await screen.findByText('Unable to switch right now');
+  fireEvent.click(screen.getByRole('button', { name: 'Retry level change' }));
+  const notice = await screen.findByText(
+    'This level has no chapters yet. You can keep reading here.',
+  );
+  expect(notice.getAttribute('role')).toBe('status');
+  expect(notice.closest('.reader-controls')).toBeNull();
+  expect(screen.getByLabelText('Text size')).toBe(size);
+  expect(screen.getByLabelText('Reading level')).toBe(level);
+});
+
 it('preserves draft spaces across debounce pauses and replaces search history', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   vi.stubGlobal(
     'fetch',
     vi.fn(
@@ -170,21 +356,23 @@ it('preserves draft spaces across debounce pauses and replaces search history', 
   setup(['/books?q=older', '/books?q=initial']);
   const input = screen.getByRole('searchbox') as HTMLInputElement;
   fireEvent.change(input, { target: { value: 'pride ' } });
-  await waitFor(() =>
-    expect(screen.getByLabelText('URL').textContent).toBe('/books?q=pride'),
-  );
+  await advanceDebounce(399);
+  expect(screen.getByLabelText('URL').textContent).toBe('/books?q=initial');
+  await advanceDebounce(1);
+  expect(screen.getByLabelText('URL').textContent).toBe('/books?q=pride');
   expect(input.value).toBe('pride ');
   fireEvent.change(input, { target: { value: input.value + 'and ' } });
-  await waitFor(() =>
-    expect(screen.getByLabelText('URL').textContent).toBe('/books?q=pride+and'),
-  );
+  await advanceDebounce(399);
+  expect(screen.getByLabelText('URL').textContent).toBe('/books?q=pride');
+  await advanceDebounce(1);
+  expect(screen.getByLabelText('URL').textContent).toBe('/books?q=pride+and');
   expect(input.value).toBe('pride and ');
   fireEvent.click(screen.getByRole('button', { name: 'Back URL' }));
-  await waitFor(() => expect(input.value).toBe('older'));
+  expect(input.value).toBe('older');
   fireEvent.click(screen.getByRole('button', { name: 'Forward URL' }));
-  await waitFor(() => expect(input.value).toBe('pride and'));
+  expect(input.value).toBe('pride and');
   fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
-  await waitFor(() => expect(input.value).toBe(''));
+  expect(input.value).toBe('');
   expect(screen.getByLabelText('URL').textContent).toBe('/books');
 });
 

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { booksOptions } from '../api';
+import { ContinueReading } from '../user-components';
 import {
   Badge,
   BookCard,
@@ -38,6 +39,7 @@ export default function Home() {
           <p className="font-extrabold">Your next chapter starts here.</p>
         </div>
       </section>
+      <ContinueReading />
       <section aria-labelledby="how-title" className="section">
         <p className="eyebrow">YOUR READING ADVENTURE</p>
         <h2 id="how-title">Small steps. Real stories.</h2>

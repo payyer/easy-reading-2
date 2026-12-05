@@ -1,9 +1,9 @@
 # EasyReading
 
-Classic-book summaries for English learners. Phases 1–5 provide the monorepo,
+Classic-book summaries for English learners. Phases 1–6 provide the monorepo,
 public catalogue API, content pipeline, and a responsive React frontend with
-three reading levels and a quiet, customizable chapter reader. Authentication
-and personal reading features remain outside this MVP.
+three reading levels, a quiet chapter reader, Google-only sign-in and personal
+reading progress, profiles and bookmarks.
 
 ## Local setup
 
@@ -346,3 +346,152 @@ failed covers, and both reader themes.
 Measure Lighthouse on a production build: run `pnpm --filter @easyreading/web build`
 and `pnpm --filter @easyreading/web exec vite preview`, then audit port 4173.
 Never measure Lighthouse on the development server.
+
+For authenticated testing with `vite preview`, add `http://localhost:4173` to
+the API's `CORS_ORIGIN` (for example,
+`CORS_ORIGIN=http://localhost:5173,http://localhost:4173`) and restart the API.
+The default allowlist contains only port 5173, so login/refresh/logout requests
+from preview's port 4173 are rejected by the Origin check until it is added.
+If you use `127.0.0.1` or HTTPS, allowlist that exact origin instead. Ensure
+preview routes `/api` to the running backend as well; the static build alone
+does not supply an API.
+
+## Authentication and personal reading (Phase 6)
+
+Accounts use **Sign in with Google only**, through Google Identity Services' ID
+token callback. There is no client secret or redirect flow. The official Google
+button loads its SDK only on `/login`, with script-load retry, one initialization
+per client, and cleanup of callbacks when the page unmounts. `/register` redirects
+to `/login` with a validated internal return path.
+
+Google Cloud Console setup:
+
+1. Create/select a Google Cloud project. Configure its OAuth consent screen
+   (Google Auth Platform **Branding** and **Audience**): app name, support/contact
+   email, and appropriate audience. If the app is in testing, add your Google
+   account as a test user.
+2. In **Clients** (or APIs & Services → Credentials), create an OAuth client ID
+   with application type **Web application**. Add both `http://localhost` and
+   `http://localhost:5173` as authorized JavaScript origins. Add exact HTTPS
+   frontend origins for deployment, and `http://localhost:4173` when using preview.
+   This callback flow needs no authorized redirect URI.
+3. Put that same public Web client ID in `GOOGLE_CLIENT_ID` in `apps/api/.env`
+   and `VITE_GOOGLE_CLIENT_ID` in `apps/web/.env` (copy the `.env.example` files).
+   Restart the API and Vite after changing them; rebuild the frontend for a
+   changed production Vite variable. Never put a client secret in the frontend.
+4. Keep the API's `CORS_ORIGIN` in sync with the frontend origins, including port
+   4173 for preview. Google Console's allowlist and the API allowlist are separate.
+
+See [Google's client setup guide](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid)
+and [server-side ID token verification](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token).
+Missing configuration shows a clear sign-in-not-configured state on the web and
+returns 503 from the API; development and tests can still start. Production
+requires `GOOGLE_CLIENT_ID` and `JWT_SECRET`.
+
+The API verifies signature, audience, issuer, expiry and `email_verified`, using
+`google-auth-library`. Invalid tokens return a generic 401; Google key retrieval
+failures return a retryable 503. Accounts are found only by the immutable Google
+subject, never by matching email. A new subject whose email is already taken
+returns 409 without linking accounts. Concurrent first logins for the same subject
+resolve to one user. Initial names come from Google (trimmed to 80 characters,
+falling back to the email local part). Subsequent logins preserve edited names,
+levels and roles. Changed emails update unless another account holds the address;
+in that case the existing account keeps its stored email and identity. Credentials
+and Google subjects are never returned or logged.
+
+Access tokens are HS256 JWTs valid for
+15 minutes; the browser keeps them in memory. Set `JWT_SECRET` to at least 32
+random characters in production. Development/test instances use an ephemeral
+random secret when it is absent, so restarting the API invalidates access tokens.
+Do not put secrets in Git or shell arguments.
+
+Refresh tokens are opaque random values. Only SHA-256 hashes are stored in the
+new `RefreshToken` table. The new migration is
+`apps/api/prisma/migrations/20261204000001_refresh_tokens/migration.sql`; apply it
+with the existing deployment migration process after reviewing it. It adds a
+table and indexes. The subsequent
+`20261204000002_google_only/migration.sql` removes the old authentication column
+and adds unique, non-null `googleSub`. It locks the User table and **fails if any
+users exist**, rather than deleting accounts or inventing Google identities. The
+initial migration stays unchanged. Review both migrations before applying them;
+no migration was applied as part of this implementation. The seed creates no users.
+No database is needed for tests or Prisma client generation.
+
+Every refresh consumes its token and inserts a replacement within one transaction.
+A PostgreSQL transaction advisory lock on the family serializes refresh, reuse
+detection and logout, with a conditional consume as an additional guard. Reuse
+within 10 seconds returns `409 REFRESH_CONFLICT` without revocation or cookie
+clearing; later reuse revokes the entire family. Logout also revokes the family.
+Refresh expiry is 30 days from issuance. Access tokens remain valid until expiry.
+
+The refresh cookie is always `HttpOnly; Secure; SameSite=Strict; Path=/api/auth`,
+with an expiry. Deploy the frontend and `/api` on the same HTTPS origin (the
+Strict cookie deliberately excludes cross-site deployment). For local work use
+localhost in a browser that supports Secure localhost cookies, or an HTTPS dev
+proxy. Do not disable the Secure flag. Cookie endpoints reject a present Origin
+outside `CORS_ORIGIN`. Auth and `/me` responses have `Cache-Control: no-store`.
+`AUTH_RATE_LIMIT_MAX` (10) and `AUTH_RATE_LIMIT_WINDOW_MS` (60000) control a
+separate Google sign-in limiter; refresh does not consume that budget.
+The general API rate limit still applies.
+
+| Endpoint                                 | Behavior                                                                            |
+| ---------------------------------------- | ----------------------------------------------------------------------------------- |
+| `POST /api/auth/google`                  | Strict `{ credential }` Google ID token (1–8192 characters); starts a session (200) |
+| `POST /api/auth/refresh`                 | Rotates cookie; returns user and accessToken                                        |
+| `POST /api/auth/logout`                  | Revokes family; clears cookie; idempotent                                           |
+| `GET /api/me` / `PATCH /api/me`          | Profile; update displayName/preferredLevel only                                     |
+| `GET /api/me/progress/:chapterId`        | Saved progress or null; unknown chapter is 404                                      |
+| `PUT /api/me/progress/:chapterId`        | `{ progressPercent: 0..100 }`; last write wins                                      |
+| `GET /api/me/continue-reading`           | Latest chapter per book, at most 12; advances at 98%, omits completed books         |
+| `GET /api/me/bookmarks`                  | The authenticated user's saved books                                                |
+| `PUT` / `DELETE /api/me/bookmarks/:slug` | Idempotent bookmark toggle                                                          |
+
+All personal endpoints use a bearer token and scope data to its subject.
+`requireAuth` returns 401; `requireRole('ADMIN')` returns 403 for other roles.
+There are no public admin routes yet. Shared Zod contracts validate request and
+response bodies; Swagger documents the new endpoints and security schemes.
+
+Frontend routes are `/login`, `/register`, `/profile` and `/library`. Protected
+pages wait for silent session bootstrap; transient failures show retry instead
+of redirecting to login. Login returns to a validated internal path. The client
+shares a refresh within each tab, serializes session cookie operations across
+tabs using Web Locks, and falls back to a localStorage bakery lock with renewable
+leases. Storage contains lock/event metadata only, never tokens. Logout clears
+local state and propagates to other tabs only after the server confirms family
+revocation and cookie clearing. If logout fails (including offline, 5xx or 429),
+the account stays signed in and Profile displays an error with a retry action.
+Confirmed logout also calls Google's `disableAutoSelect` when the SDK is present.
+Session generations discard stale responses, and changing users
+clears personal query caches. Network, 5xx and 429 refresh failures preserve the
+current account. Cross-tab locking requires browser storage to be available when
+Web Locks is unavailable.
+Proactive refresh uses the token's lifetime (`exp - iat`) from its monotonic
+receipt time, so a skewed or adjusted client wall clock cannot create a refresh
+loop. Continue reading uses one joined PostgreSQL query, returning at most 12
+latest positions per book without fetching chapter text or neighbours per row.
+
+The home page shows Continue reading, book details offer bookmarks, and My library
+lists saved books. Profile's default level applies when a book URL has no `level`
+parameter, with a fallback to an available level. Guests retain catalogue/reader
+access. Reader progress is relative to the article, saves after scrolling settles
+and every three seconds while dirty. All progress writes use fetch keepalive;
+newer pending positions flush on chapter
+exit, pagehide and visibility hidden. Restoration waits for saved progress and
+fonts, happens once, and respects a reader who already scrolled, including during
+session bootstrap. A pre-restore scroll neither moves the page nor overwrites
+the saved position: saving waits for another scroll after restoration is ready.
+Superseded writes are aborted to prevent older automatic retries after a newer
+flush; a server write already accepted cannot be recalled by the browser. Failed loads
+pause saving to avoid overwriting a good saved position. Short chapters count as
+read. Keepalive remains best effort when offline or a browser forcibly terminates;
+normal saves automatically refresh expired access tokens.
+
+Auth tests use an injected Google verifier and in-memory repositories, with no
+Google/network calls. Adapter tests mock the Google library and cover claim
+validation and upstream-error mapping. Auth tests also cover rotation, concurrent
+consumption, grace/reuse, logout, roles, strict validation, profile, progress and
+bookmark isolation. Prisma adapter tests verify transaction/lock/conditional
+query construction; actual PostgreSQL concurrency and migration application
+should also be checked on a throwaway database before deployment. Web tests
+cover refresh/retry, single-flight and fallback locks, transient failure, stale
+sessions, guards/cache isolation and progress restore/flush protection.
