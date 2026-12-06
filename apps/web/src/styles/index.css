@@ -1,0 +1,448 @@
+@import 'tailwindcss' source('../');
+@import './tokens.css';
+
+@custom-variant compact (@media (max-width: 900px));
+@custom-variant handheld (@media (max-width: 639px));
+/* :enabled does not match anchors styled as buttons. */
+@custom-variant actionable (&:not([disabled]));
+@theme {
+  --transition-duration-step: var(--step-fast);
+  --ease-pixel: steps(2, end);
+  --leading-body: 1.6;
+  --leading-copy: 1.7;
+  --leading-intro: 1.8;
+  --leading-inherit: inherit;
+  --tracking-pixel: 1px;
+  --tracking-kicker: 2px;
+  --tracking-badge: 0.5px;
+  --tracking-label: 0.06em;
+  --text-shadow-title: 4px 4px 0 var(--paper);
+  --text-shadow-title-sm: 3px 3px 0 var(--paper);
+  --text-admin-section: 1.4rem;
+  --text-admin-subsection: 1.1rem;
+  --text-note: 14px;
+  --text-reading-copy: 17px;
+  --text-reader-medium: 23px;
+  --text-hero-copy: 25px;
+  --text-cta-sm: 38px;
+  --text-section: 44px;
+  --text-hero-sm: 46px;
+  --text-cta: 56px;
+  --text-hero: 72px;
+  --background-image-grass: repeating-linear-gradient(
+    90deg,
+    var(--leaf) 0 32px,
+    var(--leaf-shade) 32px 64px
+  );
+  --background-image-walkway: repeating-linear-gradient(
+    90deg,
+    var(--ink) 0 16px,
+    transparent 16px 32px
+  );
+  --background-image-walkway-sm: repeating-linear-gradient(
+    90deg,
+    var(--ink) 0 12px,
+    transparent 12px 24px
+  );
+  /* Preserve the handoff font fallback stacks for consistent glyph selection. */
+  --font-art-sans: 'Be Vietnam Pro', sans-serif;
+  --font-art-reading: 'Literata', serif;
+  --font-art-pixel: 'Pixelify Sans', monospace;
+  --font-art-vi: 'VT323', monospace;
+  --font-book: 'Literata', Georgia, 'Times New Roman', serif;
+  --breakpoint-wide: 60rem;
+  --container-page: 75rem;
+  --container-reading: var(--measure);
+  --container-dialog: min(34rem, calc(100% - 2rem));
+  --container-dialog-edge: calc(100% - 2rem);
+  --spacing-pixel-border: var(--border-px);
+  --spacing-login-pip: 0.35rem;
+  --spacing-login-panel: clamp(1.25rem, 3vw, 2.5rem);
+  --spacing-page-gutter: clamp(1rem, 3vw, 1.5rem);
+  --font-pixel: 'Pixelify Sans', 'VT323', ui-monospace, monospace;
+  --font-pixel-vi: 'VT323', ui-monospace, monospace;
+  --font-reading: 'Literata', Georgia, serif;
+  --font-sans: 'Be Vietnam Pro', system-ui, sans-serif;
+  --radius-reading: var(--radius-read);
+  --shadow-hard: 4px 4px 0 var(--drop);
+  --shadow-pip: inset 0 0 0 2px var(--outline);
+  --shadow-track: inset 0 0 0 3px var(--ink);
+  --shadow-section-top: inset 0 3px 0 0 var(--ink);
+  --shadow-section-bottom: inset 0 -3px 0 0 var(--ink);
+  --shadow-grass: inset 0 -4px 0 0 var(--ink);
+  --shadow-cover-edge: inset 0 calc(-1 * var(--border-px)) 0 0 var(--outline);
+  --shadow-spine: inset calc(-1 * var(--px)) 0 0 0 var(--outline);
+  --shadow-empty-pip: inset 0 0 0 1px var(--on-color);
+  --shadow-progress: inset 0 -4px 0 0 var(--leaf-shade);
+  --shadow-section: inset 0 3px 0 0 var(--ink), inset 0 -3px 0 0 var(--ink);
+  --shadow-word: inset 0 -2px 0 0 var(--sun);
+  --shadow-word-saved: inset 0 -2px 0 0 var(--leaf);
+  --shadow-excerpt: inset 0 0 0 2px var(--paper-sunk);
+  --shadow-header: 0 3px 0 var(--outline);
+  --shadow-scroll-thumb:
+    inset 0 0 0 3px var(--ink), inset 0 -7px 0 0 var(--leaf-shade);
+  --shadow-scroll-thumb-active:
+    inset 0 0 0 3px var(--ink), inset 0 -7px 0 0 var(--spark);
+  --color-bg: var(--bg);
+  --color-paper: var(--paper);
+  --color-paper-sunk: var(--paper-sunk);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-outline: var(--outline);
+  --color-drop: var(--drop);
+  --color-on-color: var(--on-color);
+  --color-leaf: var(--leaf);
+  --color-leaf-shade: var(--leaf-shade);
+  --color-leaf-ink: var(--leaf-ink);
+  --color-sun: var(--sun);
+  --color-spark: var(--spark);
+  --color-sky: var(--sky);
+  --color-berry: var(--berry);
+  --color-danger: var(--danger);
+  --color-level-1: var(--level-1);
+  --color-level-2: var(--level-2);
+  --color-level-3: var(--level-3);
+  --color-read-bg: var(--read-bg);
+  --color-read-ink: var(--read-ink);
+  --color-read-muted: var(--read-muted);
+  --color-word-mark: var(--word-mark);
+  --color-word-saved: var(--word-saved);
+  --color-cloud: var(--cloud);
+  --color-cloud-shade: var(--cloud-shade);
+  --color-soil: var(--soil);
+  --color-footer-muted: var(--footer-muted);
+  --color-overlay: color-mix(in srgb, var(--drop) 60%, transparent);
+  --text-micro: 12px;
+  --text-caption: 13px;
+  --text-body-sm: 15px;
+  --text-base: 16px;
+  --text-lg: 18px;
+  --text-ui-sm: 19px;
+  --text-xl: 20px;
+  --text-ui-md: 21px;
+  --text-ui: 22px;
+  --text-2xl: 24px;
+  --text-button: 26px;
+  --text-ui-lg: 28px;
+  --text-3xl: 30px;
+  --text-title: 32px;
+  --text-heading-sm: 34px;
+  --text-4xl: 36px;
+  --text-heading: 40px;
+  --animate-er-blink: er-blink var(--step-blink) steps(1, end) infinite;
+  --animate-er-twinkle: er-twinkle var(--step-blink) steps(1, end) infinite;
+  --animate-drift: landing-drift 40s steps(160) infinite;
+  --animate-bob: landing-bob 1.2s steps(2, end) infinite;
+  --animate-tw: landing-tw 1.2s steps(1, end) infinite;
+  --animate-blink: landing-blink 1s steps(1, end) infinite;
+  --animate-rise: landing-rise 6s steps(24) infinite;
+  --animate-walk: landing-walk 16s steps(64) infinite alternate;
+  --animate-bob-quick: landing-bob 0.5s steps(2, end) infinite;
+  --animate-scroll: landing-scroll 1.6s steps(8) infinite;
+  --animate-flip: landing-flip 5s steps(1, end) infinite;
+  --animate-flip2: landing-flip2 5s steps(1, end) infinite;
+  --animate-turn: landing-turn 5s steps(10) infinite;
+}
+
+@layer base {
+  html {
+    scrollbar-gutter: stable;
+  }
+  body {
+    margin: 0;
+    min-width: 320px;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.6;
+  }
+  button,
+  select {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: default;
+  }
+  :focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 5px;
+  }
+  h1,
+  h2,
+  h3 {
+    font-weight: 900;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+  h1 {
+    font-size: clamp(2rem, 5vw, 3.8rem);
+    margin-block: 1.2rem;
+    letter-spacing: -0.04em;
+  }
+  h2 {
+    font-size: clamp(1.5rem, 3vw, 2rem);
+  }
+  p {
+    overflow-wrap: anywhere;
+  }
+  label {
+    display: grid;
+    gap: 0.5rem;
+    font-size: 16px;
+    font-weight: 700;
+  }
+  a,
+  button,
+  select,
+  input {
+    touch-action: manipulation;
+  }
+}
+
+@layer base {
+  [role='alert'] {
+    color: var(--danger);
+  }
+}
+
+@utility pixel-frame {
+  --er-b: var(--border-px);
+  --er-s: var(--px);
+  position: relative;
+  border: 0;
+  border-radius: var(--radius-none);
+  box-shadow:
+    0 calc(-1 * var(--er-b)) 0 0 var(--outline),
+    0 var(--er-b) 0 0 var(--outline),
+    calc(-1 * var(--er-b)) 0 0 0 var(--outline),
+    var(--er-b) 0 0 0 var(--outline),
+    calc(var(--er-s) - var(--er-b)) var(--er-s) 0 0 var(--drop),
+    calc(var(--er-s) + var(--er-b)) var(--er-s) 0 0 var(--drop),
+    var(--er-s) calc(var(--er-s) - var(--er-b)) 0 0 var(--drop),
+    var(--er-s) calc(var(--er-s) + var(--er-b)) 0 0 var(--drop);
+}
+
+@utility render-pixelated {
+  image-rendering: pixelated;
+}
+@utility render-crisp {
+  image-rendering: crisp-edges;
+}
+@utility animate-duration-* {
+  animation-duration: calc(--value(number) * 1s);
+}
+@utility animate-delay-* {
+  animation-delay: calc(--value(number) * 1s);
+}
+@utility -animate-delay-* {
+  animation-delay: calc(--value(number) * -1s);
+}
+@utility animate-ease-pixel {
+  animation-timing-function: steps(2, end);
+}
+@utility pixel-depth-* {
+  --er-s: --spacing(--value(number));
+}
+@utility pixel-border-* {
+  --er-b: calc(--value(integer) * 1px);
+}
+/* The bevel is deliberately independent of the fill. */
+@utility pixel-bevel {
+  background-image: linear-gradient(var(--er-bevel), var(--er-bevel));
+  background-size: 100% var(--px);
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+}
+@utility game-cursor {
+  &::before {
+    content: '';
+    position: absolute;
+    left: calc(-1 * var(--space-6) - var(--px));
+    top: 50%;
+    width: 12px;
+    height: 16px;
+    margin-top: -8px;
+    background: var(--ink);
+    clip-path: polygon(
+      0 0,
+      25% 0,
+      25% 12.5%,
+      50% 12.5%,
+      50% 25%,
+      75% 25%,
+      75% 37.5%,
+      100% 37.5%,
+      100% 62.5%,
+      75% 62.5%,
+      75% 75%,
+      50% 75%,
+      50% 87.5%,
+      25% 87.5%,
+      25% 100%,
+      0 100%
+    );
+    opacity: 0;
+  }
+  &::after {
+    content: '';
+    position: absolute;
+    right: calc(-1 * var(--space-3));
+    top: calc(-1 * var(--space-3));
+    width: var(--px);
+    height: var(--px);
+    background: var(--spark);
+    box-shadow:
+      0 calc(-1 * var(--px)) 0 0 var(--spark),
+      0 var(--px) 0 0 var(--spark),
+      calc(-1 * var(--px)) 0 0 0 var(--spark),
+      var(--px) 0 0 0 var(--spark);
+    opacity: 0;
+  }
+}
+
+@keyframes er-blink {
+  0% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes er-twinkle {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(0.5);
+  }
+}
+@keyframes landing-drift {
+  from {
+    transform: translateX(-260px);
+  }
+  to {
+    transform: translateX(1700px);
+  }
+}
+@keyframes landing-bob {
+  0% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+@keyframes landing-blink {
+  0% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes landing-tw {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.6;
+    transform: scale(0.5);
+  }
+}
+@keyframes landing-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  15% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-72px);
+  }
+}
+@keyframes landing-walk {
+  from {
+    left: 0;
+  }
+  to {
+    left: calc(100% - 92px);
+  }
+}
+@keyframes landing-scroll {
+  to {
+    background-position: -64px 0;
+  }
+}
+@keyframes landing-flip {
+  0% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes landing-flip2 {
+  0% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes landing-turn {
+  0%,
+  40% {
+    transform: scaleX(1);
+  }
+  45% {
+    transform: scaleX(0.1);
+  }
+  50%,
+  90% {
+    transform: scaleX(1);
+  }
+  95% {
+    transform: scaleX(0.1);
+  }
+}
+@media (max-width: 900px) {
+  @keyframes landing-drift {
+    from {
+      transform: translateX(-160px);
+    }
+    to {
+      transform: translateX(480px);
+    }
+  }
+}
+@media (max-width: 900px) {
+  @keyframes landing-walk {
+    from {
+      left: 0;
+    }
+    to {
+      left: calc(100% - 64px);
+    }
+  }
+}
+
+@layer base {
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation: none !important;
+      transition: none !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
